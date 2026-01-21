@@ -1,0 +1,588 @@
+import React, { useState, useEffect } from "react";
+import {
+  View,
+  StyleSheet,
+  Pressable,
+  TextInput,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderHeight } from "@react-navigation/elements";
+import { useRoute, useNavigation, RouteProp } from "@react-navigation/native";
+import { Feather } from "@expo/vector-icons";
+import { format } from "date-fns";
+import { ko } from "date-fns/locale";
+import * as Haptics from "expo-haptics";
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { ThemedText } from "@/components/ThemedText";
+import { Button } from "@/components/Button";
+import { Spacing, BorderRadius, Colors } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { useUser } from "@/context/UserContext";
+import { Trip, Booking } from "@/types";
+import { tripStorage, bookingStorage } from "@/lib/storage";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+type TripDetailRouteProp = RouteProp<RootStackParamList, "TripDetail">;
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+function SeatSelector({
+  value,
+  onChange,
+  max,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  max: number;
+}) {
+  const { theme } = useTheme();
+
+  const handleDecrease = () => {
+    if (value > 1) {
+      onChange(value - 1);
+      Haptics.selectionAsync();
+    }
+  };
+
+  const handleIncrease = () => {
+    if (value < max) {
+      onChange(value + 1);
+      Haptics.selectionAsync();
+    }
+  };
+
+  return (
+    <View style={styles.seatSelector}>
+      <Pressable
+        style={[
+          styles.seatButton,
+          {
+            backgroundColor: value <= 1 ? theme.border : theme.primary,
+          },
+        ]}
+        onPress={handleDecrease}
+        disabled={value <= 1}
+      >
+        <Feather name="minus" size={20} color="#FFFFFF" />
+      </Pressable>
+      <View style={styles.seatCount}>
+        <ThemedText type="h2">{value}</ThemedText>
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>
+          명
+        </ThemedText>
+      </View>
+      <Pressable
+        style={[
+          styles.seatButton,
+          {
+            backgroundColor: value >= max ? theme.border : theme.primary,
+          },
+        ]}
+        onPress={handleIncrease}
+        disabled={value >= max}
+      >
+        <Feather name="plus" size={20} color="#FFFFFF" />
+      </Pressable>
+    </View>
+  );
+}
+
+export default function TripDetailScreen() {
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
+  const { theme } = useTheme();
+  const { user } = useUser();
+  const route = useRoute<TripDetailRouteProp>();
+  const navigation = useNavigation();
+
+  const [trip, setTrip] = useState<Trip | null>(null);
+  const [seats, setSeats] = useState(1);
+  const [isBooking, setIsBooking] = useState(false);
+  const [existingBooking, setExistingBooking] = useState<Booking | null>(null);
+
+  useEffect(() => {
+    const loadTrip = async () => {
+      const tripData = await tripStorage.getById(route.params.tripId);
+      setTrip(tripData);
+
+      if (user && tripData) {
+        const bookings = await bookingStorage.getByTrip(tripData.id);
+        const userBooking = bookings.find((b) => b.userId === user.id);
+        setExistingBooking(userBooking || null);
+      }
+    };
+    loadTrip();
+  }, [route.params.tripId, user]);
+
+  const handleBooking = async () => {
+    if (!trip || !user) return;
+
+    setIsBooking(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    try {
+      await bookingStorage.create({
+        tripId: trip.id,
+        userId: user.id,
+        userName: user.name,
+        seats,
+        totalPrice: trip.pricePerPerson * seats,
+      });
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      navigation.goBack();
+    } catch (error) {
+      console.error("Failed to book:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsBooking(false);
+    }
+  };
+
+  const handleCancelBooking = async () => {
+    if (!existingBooking) return;
+
+    setIsBooking(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    try {
+      await bookingStorage.cancel(existingBooking.id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setExistingBooking(null);
+      
+      const updatedTrip = await tripStorage.getById(route.params.tripId);
+      setTrip(updatedTrip);
+    } catch (error) {
+      console.error("Failed to cancel:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsBooking(false);
+    }
+  };
+
+  if (!trip) {
+    return (
+      <View
+        style={[
+          styles.loadingContainer,
+          { backgroundColor: theme.backgroundRoot },
+        ]}
+      >
+        <ThemedText>로딩 중...</ThemedText>
+      </View>
+    );
+  }
+
+  const seatsLeft = trip.maxPassengers - trip.currentPassengers;
+  const progress = trip.currentPassengers / trip.minPassengers;
+  const isConfirmed = trip.status === "confirmed";
+  const isOwnTrip = user?.id === trip.driverId;
+
+  return (
+    <KeyboardAwareScrollViewCompat
+      style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
+      contentContainerStyle={{
+        paddingTop: headerHeight + Spacing.lg,
+        paddingBottom: insets.bottom + Spacing["3xl"],
+        paddingHorizontal: Spacing.lg,
+      }}
+    >
+      <Animated.View
+        entering={FadeInDown.delay(100).springify()}
+        style={[styles.heroCard, { backgroundColor: theme.backgroundDefault }]}
+      >
+        <View style={styles.routeHeader}>
+          <View style={styles.routeInfo}>
+            <View style={styles.locationPin}>
+              <View
+                style={[styles.pinDot, { backgroundColor: theme.primary }]}
+              />
+              <View
+                style={[styles.pinLine, { backgroundColor: theme.border }]}
+              />
+              <View
+                style={[styles.pinDot, { backgroundColor: Colors.light.error }]}
+              />
+            </View>
+            <View style={styles.routeText}>
+              <ThemedText type="h4">{trip.departure}</ThemedText>
+              <ThemedText
+                type="small"
+                style={{ color: theme.textSecondary, marginVertical: Spacing.xs }}
+              >
+                약 {Math.floor(Math.random() * 2 + 2)}시간 소요
+              </ThemedText>
+              <ThemedText type="h4">{trip.destination}</ThemedText>
+            </View>
+          </View>
+          <View
+            style={[
+              styles.statusBadge,
+              {
+                backgroundColor: isConfirmed
+                  ? Colors.light.success + "20"
+                  : Colors.light.warning + "20",
+              },
+            ]}
+          >
+            <ThemedText
+              type="small"
+              style={{
+                color: isConfirmed ? Colors.light.success : Colors.light.warning,
+                fontWeight: "600",
+              }}
+            >
+              {isConfirmed ? "출발 확정" : "모집중"}
+            </ThemedText>
+          </View>
+        </View>
+      </Animated.View>
+
+      <Animated.View
+        entering={FadeInDown.delay(200).springify()}
+        style={[styles.infoCard, { backgroundColor: theme.backgroundDefault }]}
+      >
+        <View style={styles.infoRow}>
+          <View style={styles.infoItem}>
+            <Feather name="calendar" size={20} color={theme.primary} />
+            <View style={styles.infoText}>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                출발일
+              </ThemedText>
+              <ThemedText type="body">
+                {format(new Date(trip.departureDate), "M월 d일 (EEE)", {
+                  locale: ko,
+                })}
+              </ThemedText>
+            </View>
+          </View>
+          <View style={styles.infoItem}>
+            <Feather name="user" size={20} color={theme.primary} />
+            <View style={styles.infoText}>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                기사님
+              </ThemedText>
+              <ThemedText type="body">{trip.driverName}</ThemedText>
+            </View>
+          </View>
+        </View>
+      </Animated.View>
+
+      <Animated.View
+        entering={FadeInDown.delay(300).springify()}
+        style={[styles.seatsCard, { backgroundColor: theme.backgroundDefault }]}
+      >
+        <ThemedText type="h4" style={styles.cardTitle}>
+          예약 현황
+        </ThemedText>
+        <View style={styles.seatsProgress}>
+          <View style={[styles.progressBar, { backgroundColor: theme.border }]}>
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${Math.min(progress * 100, 100)}%`,
+                  backgroundColor:
+                    progress >= 1 ? Colors.light.success : theme.primary,
+                },
+              ]}
+            />
+          </View>
+          <View style={styles.seatsInfo}>
+            <ThemedText type="body">
+              현재{" "}
+              <ThemedText type="h4" style={{ color: theme.primary }}>
+                {trip.currentPassengers}
+              </ThemedText>
+              명 예약
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              최소 {trip.minPassengers}명 / 최대 {trip.maxPassengers}명
+            </ThemedText>
+          </View>
+        </View>
+        {progress < 1 ? (
+          <View
+            style={[
+              styles.noticeBox,
+              { backgroundColor: Colors.light.warning + "15" },
+            ]}
+          >
+            <Feather name="info" size={16} color={Colors.light.warning} />
+            <ThemedText
+              type="small"
+              style={{ color: Colors.light.warning, marginLeft: Spacing.sm }}
+            >
+              {trip.minPassengers - trip.currentPassengers}명 더 모이면 운행이
+              확정됩니다
+            </ThemedText>
+          </View>
+        ) : null}
+      </Animated.View>
+
+      {trip.description ? (
+        <Animated.View
+          entering={FadeInDown.delay(400).springify()}
+          style={[
+            styles.descCard,
+            { backgroundColor: theme.backgroundDefault },
+          ]}
+        >
+          <ThemedText type="h4" style={styles.cardTitle}>
+            여행 정보
+          </ThemedText>
+          <ThemedText type="body" style={{ color: theme.textSecondary }}>
+            {trip.description}
+          </ThemedText>
+        </Animated.View>
+      ) : null}
+
+      {existingBooking ? (
+        <Animated.View
+          entering={FadeInDown.delay(500).springify()}
+          style={[
+            styles.bookingCard,
+            { backgroundColor: Colors.light.success + "10" },
+          ]}
+        >
+          <View style={styles.bookingInfo}>
+            <Feather name="check-circle" size={24} color={Colors.light.success} />
+            <View style={styles.bookingText}>
+              <ThemedText type="h4">예약 완료</ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                {existingBooking.seats}명 | {existingBooking.totalPrice.toLocaleString()}원
+              </ThemedText>
+            </View>
+          </View>
+          <Pressable
+            style={[styles.cancelButton, { borderColor: Colors.light.error }]}
+            onPress={handleCancelBooking}
+            disabled={isBooking}
+          >
+            <ThemedText type="small" style={{ color: Colors.light.error }}>
+              예약 취소
+            </ThemedText>
+          </Pressable>
+        </Animated.View>
+      ) : !isOwnTrip && seatsLeft > 0 ? (
+        <Animated.View entering={FadeInDown.delay(500).springify()}>
+          <View
+            style={[
+              styles.bookingSection,
+              { backgroundColor: theme.backgroundDefault },
+            ]}
+          >
+            <View style={styles.bookingSectionHeader}>
+              <ThemedText type="h4">좌석 선택</ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                잔여 {seatsLeft}석
+              </ThemedText>
+            </View>
+            <SeatSelector
+              value={seats}
+              onChange={setSeats}
+              max={Math.min(seatsLeft, 10)}
+            />
+            <View style={styles.priceRow}>
+              <ThemedText type="body">결제 금액</ThemedText>
+              <ThemedText type="h2" style={{ color: theme.primary }}>
+                {(trip.pricePerPerson * seats).toLocaleString()}원
+              </ThemedText>
+            </View>
+            <Button onPress={handleBooking} disabled={isBooking}>
+              {isBooking ? "예약 중..." : "예약하기"}
+            </Button>
+          </View>
+        </Animated.View>
+      ) : null}
+
+      {isOwnTrip ? (
+        <Animated.View
+          entering={FadeInDown.delay(500).springify()}
+          style={[
+            styles.ownerCard,
+            { backgroundColor: theme.primary + "10" },
+          ]}
+        >
+          <Feather name="truck" size={24} color={theme.primary} />
+          <ThemedText
+            type="body"
+            style={{ color: theme.primary, marginLeft: Spacing.md }}
+          >
+            내가 등록한 운행입니다
+          </ThemedText>
+        </Animated.View>
+      ) : null}
+    </KeyboardAwareScrollViewCompat>
+  );
+}
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  routeHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  routeInfo: {
+    flexDirection: "row",
+    flex: 1,
+  },
+  locationPin: {
+    alignItems: "center",
+    marginRight: Spacing.md,
+    paddingTop: 4,
+  },
+  pinDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  pinLine: {
+    width: 2,
+    height: 30,
+    marginVertical: 4,
+  },
+  routeText: {
+    flex: 1,
+  },
+  statusBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.xs,
+    alignSelf: "flex-start",
+  },
+  infoCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  infoRow: {
+    flexDirection: "row",
+    gap: Spacing.xl,
+  },
+  infoItem: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  infoText: {
+    marginLeft: Spacing.sm,
+  },
+  seatsCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  cardTitle: {
+    marginBottom: Spacing.md,
+  },
+  seatsProgress: {
+    marginBottom: Spacing.md,
+  },
+  progressBar: {
+    height: 8,
+    borderRadius: 4,
+    marginBottom: Spacing.sm,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  seatsInfo: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  noticeBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+  },
+  descCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  bookingCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
+  },
+  bookingInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  bookingText: {
+    marginLeft: Spacing.md,
+  },
+  cancelButton: {
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  bookingSection: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  bookingSectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
+  },
+  seatSelector: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.xl,
+  },
+  seatButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  seatCount: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    marginHorizontal: Spacing["3xl"],
+  },
+  priceRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.lg,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0,0,0,0.05)",
+  },
+  ownerCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+});

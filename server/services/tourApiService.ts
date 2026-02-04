@@ -7,9 +7,13 @@ import {
   formatDate,
 } from "../utils/themeClassifier";
 import { cache, CACHE_TTL } from "../cache/memoryCache";
+import { SAMPLE_DESTINATIONS, SAMPLE_DESTINATION_DETAILS } from "../data/sampleDestinations";
 
 const BASE_URL = "https://apis.data.go.kr/B551011/KorService1";
 const DEFAULT_IMAGE = "https://via.placeholder.com/400x300?text=No+Image";
+
+// API 오류 시 샘플 데이터 사용 여부
+let usesFallback = false;
 
 interface TourApiResponse {
   response: {
@@ -120,6 +124,21 @@ function transformToDestination(item: any, isFestival: boolean = false): Destina
   return destination;
 }
 
+function getSampleThemeData(theme: ThemeConfig): ThemeData {
+  const sampleData = SAMPLE_DESTINATIONS[theme.id as keyof typeof SAMPLE_DESTINATIONS];
+  if (sampleData) {
+    return sampleData as ThemeData;
+  }
+  return {
+    id: theme.id,
+    name: theme.name,
+    icon: theme.icon,
+    color: theme.color,
+    destinations: [],
+    totalCount: 0,
+  };
+}
+
 async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
   const cacheKey = `theme:${theme.id}`;
   const cached = cache.get<ThemeData>(cacheKey);
@@ -195,17 +214,14 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
     };
 
     cache.set(cacheKey, themeData, CACHE_TTL.THEME_DETAIL);
+    usesFallback = false;
     return themeData;
   } catch (error) {
-    console.error(`테마 ${theme.id} 데이터 조회 실패:`, error);
-    return {
-      id: theme.id,
-      name: theme.name,
-      icon: theme.icon,
-      color: theme.color,
-      destinations: [],
-      totalCount: 0,
-    };
+    console.error(`테마 ${theme.id} 데이터 조회 실패, 샘플 데이터 사용:`, error);
+    usesFallback = true;
+    const fallbackData = getSampleThemeData(theme);
+    cache.set(cacheKey, fallbackData, CACHE_TTL.THEME_DETAIL / 6); // 짧은 TTL로 API 복구 시 재시도
+    return fallbackData;
   }
 }
 
@@ -214,6 +230,7 @@ export async function getAllThemes(): Promise<{
   featured: DestinationItem[];
   cachedAt: string;
   expiresAt: string;
+  isFallback: boolean;
 }> {
   const cacheKey = "themes:all";
   const cached = cache.get<{
@@ -221,6 +238,7 @@ export async function getAllThemes(): Promise<{
     featured: DestinationItem[];
     cachedAt: string;
     expiresAt: string;
+    isFallback: boolean;
   }>(cacheKey);
 
   if (cached) {
@@ -230,6 +248,7 @@ export async function getAllThemes(): Promise<{
 
   console.log("전체 테마 캐시 MISS, TourAPI 호출 중...");
 
+  usesFallback = false;
   const themePromises = THEMES.map((theme) => fetchThemeDestinations(theme));
   const themes = await Promise.all(themePromises);
 
@@ -240,16 +259,18 @@ export async function getAllThemes(): Promise<{
   const featured = shuffled.slice(0, 3);
 
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + CACHE_TTL.THEMES_LIST);
+  const ttl = usesFallback ? CACHE_TTL.THEMES_LIST / 6 : CACHE_TTL.THEMES_LIST;
+  const expiresAt = new Date(now.getTime() + ttl);
 
   const result = {
     themes,
     featured,
     cachedAt: now.toISOString(),
     expiresAt: expiresAt.toISOString(),
+    isFallback: usesFallback,
   };
 
-  cache.set(cacheKey, result, CACHE_TTL.THEMES_LIST);
+  cache.set(cacheKey, result, ttl);
   return result;
 }
 
@@ -264,6 +285,16 @@ export async function getDestinationDetail(contentId: string): Promise<any | nul
   const cacheKey = `destination:${contentId}`;
   const cached = cache.get<any>(cacheKey);
   if (cached) return cached;
+
+  // 샘플 데이터인 경우 바로 반환
+  if (contentId.startsWith("sample_")) {
+    const sampleDetail = SAMPLE_DESTINATION_DETAILS[contentId];
+    if (sampleDetail) {
+      cache.set(cacheKey, sampleDetail, CACHE_TTL.DESTINATION);
+      return sampleDetail;
+    }
+    return null;
+  }
 
   try {
     const result = await fetchFromTourApi("detailCommon1", {

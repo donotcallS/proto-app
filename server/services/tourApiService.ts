@@ -8,7 +8,7 @@ import {
 } from "../utils/themeClassifier";
 import { cache, CACHE_TTL } from "../cache/memoryCache";
 
-const BASE_URL = "https://apis.data.go.kr/B551011/KorService2";
+const BASE_URL = "https://apis.data.go.kr/B551011/KorService1";
 const DEFAULT_IMAGE = "https://via.placeholder.com/400x300?text=No+Image";
 
 interface TourApiResponse {

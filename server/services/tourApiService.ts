@@ -1,0 +1,288 @@
+import {
+  THEMES,
+  ThemeConfig,
+  getThemeById,
+  truncateDescription,
+  extractArea,
+  formatDate,
+} from "../utils/themeClassifier";
+import { cache, CACHE_TTL } from "../cache/memoryCache";
+
+const BASE_URL = "https://apis.data.go.kr/B551011/KorService1";
+const DEFAULT_IMAGE = "https://via.placeholder.com/400x300?text=No+Image";
+
+interface TourApiResponse {
+  response: {
+    header: {
+      resultCode: string;
+      resultMsg: string;
+    };
+    body: {
+      items: {
+        item: any[];
+      };
+      numOfRows: number;
+      pageNo: number;
+      totalCount: number;
+    };
+  };
+}
+
+interface DestinationItem {
+  contentId: string;
+  title: string;
+  thumbnail: string;
+  description: string;
+  area: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+interface ThemeData {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  destinations: DestinationItem[];
+  totalCount: number;
+}
+
+async function fetchFromTourApi(
+  endpoint: string,
+  params: Record<string, string | number>
+): Promise<any> {
+  const apiKey = process.env.TOUR_API_KEY;
+  if (!apiKey) {
+    throw new Error("TOUR_API_KEY 환경변수가 설정되지 않았습니다.");
+  }
+
+  const queryParams = new URLSearchParams({
+    serviceKey: apiKey,
+    MobileOS: "ETC",
+    MobileApp: "SopoongBus",
+    _type: "json",
+    ...Object.fromEntries(
+      Object.entries(params).map(([k, v]) => [k, String(v)])
+    ),
+  });
+
+  const url = `${BASE_URL}/${endpoint}?${queryParams}`;
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`TourAPI 응답 오류: ${response.status}`);
+    }
+
+    const data: TourApiResponse = await response.json();
+    
+    if (data.response.header.resultCode !== "0000") {
+      throw new Error(`TourAPI 에러: ${data.response.header.resultMsg}`);
+    }
+
+    const items = data.response.body.items?.item || [];
+    return {
+      items: Array.isArray(items) ? items : [items],
+      totalCount: data.response.body.totalCount || 0,
+    };
+  } catch (error) {
+    console.error(`TourAPI 호출 실패 (${endpoint}):`, error);
+    throw error;
+  }
+}
+
+function transformToDestination(item: any, isFestival: boolean = false): DestinationItem {
+  const destination: DestinationItem = {
+    contentId: item.contentid,
+    title: item.title,
+    thumbnail: item.firstimage || item.firstimage2 || DEFAULT_IMAGE,
+    description: truncateDescription(item.overview || item.title, 50),
+    area: extractArea(item.addr1 || ""),
+  };
+
+  if (isFestival) {
+    destination.startDate = formatDate(item.eventstartdate);
+    destination.endDate = formatDate(item.eventenddate);
+  }
+
+  return destination;
+}
+
+async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
+  const cacheKey = `theme:${theme.id}`;
+  const cached = cache.get<ThemeData>(cacheKey);
+  if (cached) {
+    console.log(`캐시 HIT: ${cacheKey}`);
+    return cached;
+  }
+
+  console.log(`캐시 MISS: ${cacheKey}, TourAPI 호출 중...`);
+
+  let items: any[] = [];
+  let totalCount = 0;
+
+  try {
+    if (theme.id === "festival") {
+      const today = new Date();
+      const eventStartDate = today.toISOString().slice(0, 10).replace(/-/g, "");
+      
+      const result = await fetchFromTourApi("searchFestival1", {
+        numOfRows: 10,
+        pageNo: 1,
+        eventStartDate,
+        arrange: "A",
+      });
+      items = result.items;
+      totalCount = result.totalCount;
+    } else {
+      const contentTypeId = theme.contentTypeIds[0];
+      const params: Record<string, string | number> = {
+        numOfRows: 10,
+        pageNo: 1,
+        contentTypeId,
+        arrange: "P",
+      };
+
+      if (theme.areaCode && theme.areaCode.length > 0) {
+        params.areaCode = theme.areaCode[0];
+      }
+
+      const result = await fetchFromTourApi("areaBasedList1", params);
+      items = result.items;
+      totalCount = result.totalCount;
+
+      if (theme.keywords && theme.keywords.length > 0 && items.length < 5) {
+        const keywordResult = await fetchFromTourApi("searchKeyword1", {
+          numOfRows: 5,
+          pageNo: 1,
+          keyword: theme.keywords[0],
+          contentTypeId,
+        });
+        
+        const existingIds = new Set(items.map((i) => i.contentid));
+        const newItems = keywordResult.items.filter(
+          (i: any) => !existingIds.has(i.contentid)
+        );
+        items = [...items, ...newItems].slice(0, 10);
+        totalCount = Math.max(totalCount, keywordResult.totalCount);
+      }
+    }
+
+    const isFestival = theme.id === "festival";
+    const destinations = items.map((item) =>
+      transformToDestination(item, isFestival)
+    );
+
+    const themeData: ThemeData = {
+      id: theme.id,
+      name: theme.name,
+      icon: theme.icon,
+      color: theme.color,
+      destinations,
+      totalCount,
+    };
+
+    cache.set(cacheKey, themeData, CACHE_TTL.THEME_DETAIL);
+    return themeData;
+  } catch (error) {
+    console.error(`테마 ${theme.id} 데이터 조회 실패:`, error);
+    return {
+      id: theme.id,
+      name: theme.name,
+      icon: theme.icon,
+      color: theme.color,
+      destinations: [],
+      totalCount: 0,
+    };
+  }
+}
+
+export async function getAllThemes(): Promise<{
+  themes: ThemeData[];
+  featured: DestinationItem[];
+  cachedAt: string;
+  expiresAt: string;
+}> {
+  const cacheKey = "themes:all";
+  const cached = cache.get<{
+    themes: ThemeData[];
+    featured: DestinationItem[];
+    cachedAt: string;
+    expiresAt: string;
+  }>(cacheKey);
+
+  if (cached) {
+    console.log("전체 테마 캐시 HIT");
+    return cached;
+  }
+
+  console.log("전체 테마 캐시 MISS, TourAPI 호출 중...");
+
+  const themePromises = THEMES.map((theme) => fetchThemeDestinations(theme));
+  const themes = await Promise.all(themePromises);
+
+  const allDestinations = themes.flatMap((t) =>
+    t.destinations.map((d) => ({ ...d, themeId: t.id }))
+  );
+  const shuffled = allDestinations.sort(() => Math.random() - 0.5);
+  const featured = shuffled.slice(0, 3);
+
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + CACHE_TTL.THEMES_LIST);
+
+  const result = {
+    themes,
+    featured,
+    cachedAt: now.toISOString(),
+    expiresAt: expiresAt.toISOString(),
+  };
+
+  cache.set(cacheKey, result, CACHE_TTL.THEMES_LIST);
+  return result;
+}
+
+export async function getThemeDestinations(themeId: string): Promise<ThemeData | null> {
+  const theme = getThemeById(themeId);
+  if (!theme) return null;
+
+  return fetchThemeDestinations(theme);
+}
+
+export async function getDestinationDetail(contentId: string): Promise<any | null> {
+  const cacheKey = `destination:${contentId}`;
+  const cached = cache.get<any>(cacheKey);
+  if (cached) return cached;
+
+  try {
+    const result = await fetchFromTourApi("detailCommon1", {
+      contentId,
+      defaultYN: "Y",
+      overviewYN: "Y",
+      addrinfoYN: "Y",
+      mapinfoYN: "Y",
+    });
+
+    if (result.items.length === 0) return null;
+
+    const item = result.items[0];
+    const detail = {
+      contentId: item.contentid,
+      title: item.title,
+      thumbnail: item.firstimage || item.firstimage2 || DEFAULT_IMAGE,
+      description: item.overview || "",
+      address: item.addr1 || "",
+      addressDetail: item.addr2 || "",
+      area: extractArea(item.addr1 || ""),
+      latitude: item.mapy,
+      longitude: item.mapx,
+      phone: item.tel || "",
+      homepage: item.homepage || "",
+    };
+
+    cache.set(cacheKey, detail, CACHE_TTL.DESTINATION);
+    return detail;
+  } catch (error) {
+    console.error(`여행지 상세 조회 실패 (${contentId}):`, error);
+    return null;
+  }
+}

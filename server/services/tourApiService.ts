@@ -56,8 +56,8 @@ async function fetchFromTourApi(
     throw new Error("TOUR_API_KEY 환경변수가 설정되지 않았습니다.");
   }
 
+  // 다른 파라미터들만 URLSearchParams로 처리
   const queryParams = new URLSearchParams({
-    serviceKey: apiKey,
     MobileOS: "ETC",
     MobileApp: "SopoongBus",
     _type: "json",
@@ -66,15 +66,27 @@ async function fetchFromTourApi(
     ),
   });
 
-  const url = `${BASE_URL}/${endpoint}?${queryParams}`;
+  // 공공데이터포털 API 키는 디코딩된 상태로 저장하고, 요청 시 인코딩하여 전송
+  // 또는 인코딩된 키를 그대로 사용 (이중 인코딩 방지를 위해 직접 추가)
+  const url = `${BASE_URL}/${endpoint}?serviceKey=${encodeURIComponent(apiKey)}&${queryParams}`;
 
   try {
+    console.log(`TourAPI 요청 URL: ${url.substring(0, 150)}...`);
     const response = await fetch(url);
+    const responseText = await response.text();
+    
     if (!response.ok) {
+      console.error(`TourAPI 응답 오류 (${response.status}):`, responseText.substring(0, 500));
       throw new Error(`TourAPI 응답 오류: ${response.status}`);
     }
 
-    const data: TourApiResponse = await response.json();
+    let data: TourApiResponse;
+    try {
+      data = JSON.parse(responseText);
+    } catch (parseError) {
+      console.error("JSON 파싱 오류:", responseText.substring(0, 500));
+      throw new Error("TourAPI 응답 파싱 실패");
+    }
     
     if (data.response.header.resultCode !== "0000") {
       throw new Error(`TourAPI 에러: ${data.response.header.resultMsg}`);

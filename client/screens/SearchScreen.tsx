@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import {
   View,
   FlatList,
@@ -8,6 +8,7 @@ import {
   Image,
   Pressable,
   ActivityIndicator,
+  Keyboard,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -286,67 +287,36 @@ export default function SearchScreen() {
     );
   }, [tripListings, searchQuery]);
 
-  const handleSearch = () => {
+  const handleSearch = useCallback(() => {
+    Keyboard.dismiss();
     setSearchQuery(searchInput.trim());
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  };
+  }, [searchInput]);
 
-  const handleClearSearch = () => {
+  const handleClearSearch = useCallback(() => {
     setSearchInput("");
     setSearchQuery("");
-  };
+  }, []);
 
   const handleTripPress = (trip: TripListing) => {
     Haptics.selectionAsync();
     navigation.navigate("DestinationDetail", { contentId: trip.contentId });
   };
 
-  const renderHeader = () => (
-    <View style={styles.headerContainer}>
+  const renderListHeader = useCallback(() => (
+    <View style={styles.resultInfo}>
+      <ThemedText type="body" style={{ fontWeight: "600" }}>
+        {searchQuery ? `"${searchQuery}" 검색 결과` : "모집 중인 여행"}
+      </ThemedText>
       <View
-        style={[
-          styles.searchInputContainer,
-          { backgroundColor: theme.backgroundDefault },
-        ]}
+        style={[styles.countBadge, { backgroundColor: theme.primary + "20" }]}
       >
-        <Feather name="search" size={20} color={theme.textSecondary} />
-        <TextInput
-          style={[styles.searchInput, { color: theme.text }]}
-          placeholder="출발지 또는 도착지 검색"
-          placeholderTextColor={theme.textSecondary}
-          value={searchInput}
-          onChangeText={setSearchInput}
-          onSubmitEditing={handleSearch}
-          returnKeyType="search"
-        />
-        {searchInput.length > 0 ? (
-          <Pressable onPress={handleClearSearch}>
-            <Feather name="x-circle" size={18} color={theme.textSecondary} />
-          </Pressable>
-        ) : null}
-        <Pressable
-          onPress={handleSearch}
-          style={[styles.searchButton, { backgroundColor: theme.primary }]}
-        >
-          <ThemedText style={{ color: "#FFFFFF", fontWeight: "600" }}>
-            검색
-          </ThemedText>
-        </Pressable>
-      </View>
-      <View style={styles.resultInfo}>
-        <ThemedText type="body" style={{ fontWeight: "600" }}>
-          {searchQuery ? `"${searchQuery}" 검색 결과` : "모집 중인 여행"}
+        <ThemedText type="small" style={{ color: theme.primary }}>
+          {filteredTrips.length}개
         </ThemedText>
-        <View
-          style={[styles.countBadge, { backgroundColor: theme.primary + "20" }]}
-        >
-          <ThemedText type="small" style={{ color: theme.primary }}>
-            {filteredTrips.length}개
-          </ThemedText>
-        </View>
       </View>
     </View>
-  );
+  ), [searchQuery, filteredTrips.length, theme.primary]);
 
   const renderEmpty = () => (
     <View style={styles.emptyContainer}>
@@ -377,35 +347,70 @@ export default function SearchScreen() {
   }
 
   return (
-    <FlatList
-      style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
-      contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.lg,
-        paddingBottom: tabBarHeight + Spacing.xl,
-        paddingHorizontal: Spacing.lg,
-        flexGrow: 1,
-      }}
-      scrollIndicatorInsets={{ bottom: insets.bottom }}
-      data={filteredTrips}
-      keyExtractor={(item) => item.id}
-      renderItem={({ item, index }) => (
-        <TripCard
-          trip={item}
-          index={index}
-          onPress={() => handleTripPress(item)}
-        />
-      )}
-      ListHeaderComponent={renderHeader}
-      ListEmptyComponent={renderEmpty}
-      ItemSeparatorComponent={() => <View style={{ height: Spacing.md }} />}
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefetching}
-          onRefresh={refetch}
-          tintColor={theme.primary}
-        />
-      }
-    />
+    <View style={{ flex: 1, backgroundColor: theme.backgroundRoot }}>
+      <View style={[styles.searchHeader, { paddingTop: headerHeight + Spacing.lg }]}>
+        <View
+          style={[
+            styles.searchInputContainer,
+            { backgroundColor: theme.backgroundDefault },
+          ]}
+        >
+          <Feather name="search" size={20} color={theme.textSecondary} />
+          <TextInput
+            style={[styles.searchInput, { color: theme.text }]}
+            placeholder="출발지 또는 도착지 검색"
+            placeholderTextColor={theme.textSecondary}
+            value={searchInput}
+            onChangeText={setSearchInput}
+            onSubmitEditing={handleSearch}
+            returnKeyType="search"
+            blurOnSubmit={false}
+          />
+          {searchInput.length > 0 ? (
+            <Pressable onPress={handleClearSearch}>
+              <Feather name="x-circle" size={18} color={theme.textSecondary} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={handleSearch}
+            style={[styles.searchButton, { backgroundColor: theme.primary }]}
+          >
+            <ThemedText style={{ color: "#FFFFFF", fontWeight: "600" }}>
+              검색
+            </ThemedText>
+          </Pressable>
+        </View>
+      </View>
+      <FlatList
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingBottom: tabBarHeight + Spacing.xl,
+          paddingHorizontal: Spacing.lg,
+          flexGrow: 1,
+        }}
+        scrollIndicatorInsets={{ bottom: insets.bottom }}
+        keyboardShouldPersistTaps="handled"
+        data={filteredTrips}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item, index }) => (
+          <TripCard
+            trip={item}
+            index={index}
+            onPress={() => handleTripPress(item)}
+          />
+        )}
+        ListHeaderComponent={renderListHeader}
+        ListEmptyComponent={renderEmpty}
+        ItemSeparatorComponent={() => <View style={{ height: Spacing.md }} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={refetch}
+            tintColor={theme.primary}
+          />
+        }
+      />
+    </View>
   );
 }
 
@@ -415,8 +420,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  headerContainer: {
-    marginBottom: Spacing.lg,
+  searchHeader: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
   },
   searchInputContainer: {
     flexDirection: "row",
@@ -426,7 +432,6 @@ const styles = StyleSheet.create({
     paddingLeft: Spacing.lg,
     paddingRight: Spacing.xs,
     gap: Spacing.sm,
-    marginBottom: Spacing.lg,
   },
   searchInput: {
     flex: 1,
@@ -443,6 +448,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
+    marginBottom: Spacing.md,
   },
   countBadge: {
     paddingHorizontal: Spacing.sm,

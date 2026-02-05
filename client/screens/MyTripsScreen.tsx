@@ -27,8 +27,8 @@ import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useUser } from "@/context/UserContext";
-import { Booking } from "@/types";
-import { bookingStorage } from "@/lib/storage";
+import { Booking, Trip } from "@/types";
+import { bookingApi, tripApi } from "@/lib/api";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -184,8 +184,14 @@ export default function MyTripsScreen() {
   const loadBookings = async () => {
     if (!user) return;
     try {
-      const userBookings = await bookingStorage.getByUser(user.id);
-      setBookings(userBookings);
+      const userBookings = await bookingApi.getByUser(user.id);
+      const trips = await tripApi.getAll();
+      const tripMap = new Map(trips.map(t => [t.id, t]));
+      const bookingsWithTrips = userBookings.map(b => ({
+        ...b,
+        trip: tripMap.get(b.tripId),
+      }));
+      setBookings(bookingsWithTrips);
     } catch (error) {
       console.error("Failed to load bookings:", error);
     } finally {

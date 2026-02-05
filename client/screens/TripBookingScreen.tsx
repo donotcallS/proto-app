@@ -17,6 +17,8 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
+import { useUser } from "@/context/UserContext";
+import { bookingApi } from "@/lib/api";
 import { RootStackParamList, TripData } from "@/navigation/RootStackNavigator";
 
 type TripBookingRouteProp = RouteProp<RootStackParamList, "TripBooking">;
@@ -86,6 +88,7 @@ export default function TripBookingScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
+  const { user } = useUser();
   const route = useRoute<TripBookingRouteProp>();
   const navigation = useNavigation();
 
@@ -103,14 +106,28 @@ export default function TripBookingScreen() {
   };
 
   const handleBooking = async () => {
+    if (!user) return;
+    
     setIsBooking(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    setTimeout(() => {
+    try {
+      await bookingApi.create({
+        tripId: trip.id,
+        userId: user.id,
+        userName: user.name,
+        seats,
+        totalPrice: trip.pricePerPerson * seats,
+      });
+      
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setIsBooking(false);
       navigation.goBack();
-    }, 1500);
+    } catch (error) {
+      console.error("Failed to create booking:", error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsBooking(false);
+    }
   };
 
   const seatsLeft = trip.maxPassengers - trip.currentPassengers;

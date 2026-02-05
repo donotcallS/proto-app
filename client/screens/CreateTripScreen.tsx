@@ -23,7 +23,7 @@ import { Button } from "@/components/Button";
 import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useUser } from "@/context/UserContext";
-import { tripStorage } from "@/lib/storage";
+import { tripApi } from "@/lib/api";
 
 const POPULAR_DESTINATIONS = [
   "강릉 경포대",
@@ -66,7 +66,7 @@ export default function CreateTripScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     try {
-      await tripStorage.create({
+      await tripApi.create({
         driverId: user.id,
         driverName: user.name,
         departure: departure.trim(),

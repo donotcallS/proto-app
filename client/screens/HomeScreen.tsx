@@ -166,13 +166,12 @@ function DestinationCard({
             resizeMode="cover"
           />
           <View style={styles.destinationInfo}>
-            <ThemedText type="h4" numberOfLines={1}>
+            <ThemedText type="h4" numberOfLines={2}>
               {destination.title}
             </ThemedText>
             <ThemedText
               type="small"
               style={{ color: theme.textSecondary }}
-              numberOfLines={1}
             >
               {destination.area}
             </ThemedText>

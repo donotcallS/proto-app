@@ -70,9 +70,8 @@ async function fetchFromTourApi(
     ),
   });
 
-  // 공공데이터포털 API 키는 디코딩된 상태로 저장하고, 요청 시 인코딩하여 전송
-  // 또는 인코딩된 키를 그대로 사용 (이중 인코딩 방지를 위해 직접 추가)
-  const url = `${BASE_URL}/${endpoint}?serviceKey=${encodeURIComponent(apiKey)}&${queryParams}`;
+  // 공공데이터포털 API 키가 이미 인코딩된 상태이므로 추가 인코딩하지 않음
+  const url = `${BASE_URL}/${endpoint}?serviceKey=${apiKey}&${queryParams}`;
 
   try {
     console.log(`TourAPI 요청 URL: ${url.substring(0, 150)}...`);

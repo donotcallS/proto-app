@@ -286,7 +286,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
         <View style={styles.destinationsGrid}>
-          {destinations.slice(0, 6).map((destination, index) => (
+          {destinations.slice(0, 10).map((destination, index) => (
             <DestinationCard
               key={destination.contentId}
               destination={destination}
@@ -295,24 +295,6 @@ export default function HomeScreen() {
             />
           ))}
         </View>
-
-        <Animated.View
-          entering={FadeInDown.delay(600).springify()}
-          style={[styles.ctaCard, { backgroundColor: theme.primary + "15" }]}
-        >
-          <View style={styles.ctaContent}>
-            <ThemedText type="h4" style={{ color: theme.primary }}>
-              여행을 찾고 계신가요?
-            </ThemedText>
-            <ThemedText
-              type="small"
-              style={{ color: theme.textSecondary, marginTop: 4 }}
-            >
-              검색 탭에서 모집 중인 여행을 확인하세요
-            </ThemedText>
-          </View>
-          <Feather name="arrow-right" size={24} color={theme.primary} />
-        </Animated.View>
       </View>
     );
   };
@@ -421,16 +403,5 @@ const styles = StyleSheet.create({
   },
   destinationInfo: {
     paddingTop: Spacing.sm,
-  },
-  ctaCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: Spacing.lg,
-    borderRadius: BorderRadius.lg,
-    marginTop: Spacing.md,
-  },
-  ctaContent: {
-    flex: 1,
   },
 });

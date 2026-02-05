@@ -9,7 +9,7 @@ import {
 import { cache, CACHE_TTL } from "../cache/memoryCache";
 import { SAMPLE_DESTINATIONS, SAMPLE_DESTINATION_DETAILS } from "../data/sampleDestinations";
 
-const BASE_URL = "https://apis.data.go.kr/B551011/KorService1";
+const BASE_URL = "https://apis.data.go.kr/B551011/KorService2";
 const DEFAULT_IMAGE = "https://via.placeholder.com/400x300?text=No+Image";
 
 // API 오류 시 샘플 데이터 사용 여부
@@ -156,7 +156,7 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
       const today = new Date();
       const eventStartDate = today.toISOString().slice(0, 10).replace(/-/g, "");
       
-      const result = await fetchFromTourApi("searchFestival1", {
+      const result = await fetchFromTourApi("searchFestival2", {
         numOfRows: 10,
         pageNo: 1,
         eventStartDate,
@@ -177,12 +177,12 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
         params.areaCode = theme.areaCode[0];
       }
 
-      const result = await fetchFromTourApi("areaBasedList1", params);
+      const result = await fetchFromTourApi("areaBasedList2", params);
       items = result.items;
       totalCount = result.totalCount;
 
       if (theme.keywords && theme.keywords.length > 0 && items.length < 5) {
-        const keywordResult = await fetchFromTourApi("searchKeyword1", {
+        const keywordResult = await fetchFromTourApi("searchKeyword2", {
           numOfRows: 5,
           pageNo: 1,
           keyword: theme.keywords[0],
@@ -296,7 +296,7 @@ export async function getDestinationDetail(contentId: string): Promise<any | nul
   }
 
   try {
-    const result = await fetchFromTourApi("detailCommon1", {
+    const result = await fetchFromTourApi("detailCommon2", {
       contentId,
       defaultYN: "Y",
       overviewYN: "Y",

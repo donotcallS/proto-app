@@ -391,8 +391,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   destinationCard: {
-    borderRadius: BorderRadius.md,
-    overflow: "hidden",
   },
   destinationImage: {
     width: "100%",

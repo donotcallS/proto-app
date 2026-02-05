@@ -113,6 +113,10 @@ CREATE TABLE bookings (
 - `PATCH /api/bookings/:id/cancel` - 예약 취소
 
 ## Recent Changes
+- 클라이언트-서버 API 연동 완료 (2026-02-05)
+  - client/lib/api.ts 생성 (userApi, tripApi, bookingApi)
+  - UserContext API 연동 (AsyncStorage는 세션 캐시용)
+  - CreateTripScreen, MyTripsScreen, TripBookingScreen API 연동
 - PostgreSQL 데이터베이스 적용 (2026-02-05)
 - API 라우트 구현 (users, trips, bookings)
 - 검색 화면 예약 페이지 연결 (2026-02-05)

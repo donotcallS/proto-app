@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { User } from "@/types";
-import { userStorage, initializeSampleData } from "@/lib/storage";
+import { userApi } from "@/lib/api";
+
+const USER_STORAGE_KEY = "sopoong_user_id";
 
 interface UserContextType {
   user: User | null;
@@ -19,9 +22,15 @@ export function UserProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const loadUser = async () => {
       try {
-        const savedUser = await userStorage.get();
-        setUser(savedUser);
-        await initializeSampleData();
+        const savedUserId = await AsyncStorage.getItem(USER_STORAGE_KEY);
+        if (savedUserId) {
+          const serverUser = await userApi.getById(savedUserId);
+          if (serverUser) {
+            setUser(serverUser);
+          } else {
+            await AsyncStorage.removeItem(USER_STORAGE_KEY);
+          }
+        }
       } catch (error) {
         console.error("Failed to load user:", error);
       } finally {
@@ -32,18 +41,20 @@ export function UserProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (name: string, isDriver: boolean) => {
-    const newUser = await userStorage.createUser(name, isDriver);
+    const username = name.toLowerCase().replace(/\s/g, "_");
+    const newUser = await userApi.createOrLogin(username, name, isDriver);
+    await AsyncStorage.setItem(USER_STORAGE_KEY, newUser.id);
     setUser(newUser);
   };
 
   const logout = async () => {
-    await userStorage.clear();
+    await AsyncStorage.removeItem(USER_STORAGE_KEY);
     setUser(null);
   };
 
   const toggleDriverMode = async () => {
     if (user) {
-      const updatedUser = await userStorage.updateDriverStatus(!user.isDriver);
+      const updatedUser = await userApi.updateDriverStatus(user.id, !user.isDriver);
       setUser(updatedUser);
     }
   };

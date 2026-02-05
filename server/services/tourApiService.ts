@@ -153,6 +153,7 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
 
   try {
     if (theme.id === "festival") {
+      // 축제: searchFestival2 사용
       const today = new Date();
       const eventStartDate = today.toISOString().slice(0, 10).replace(/-/g, "");
       
@@ -164,7 +165,36 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
       });
       items = result.items;
       totalCount = result.totalCount;
+    } else if (theme.keywords && theme.keywords.length > 0) {
+      // 키워드가 있는 테마: 키워드별로 검색하여 다양한 결과 확보
+      const contentTypeId = theme.contentTypeIds[0];
+      const allItems: any[] = [];
+      const seenIds = new Set<string>();
+      
+      for (const keyword of theme.keywords.slice(0, 3)) {
+        try {
+          const keywordResult = await fetchFromTourApi("searchKeyword2", {
+            numOfRows: 5,
+            pageNo: 1,
+            keyword,
+            contentTypeId,
+          });
+          
+          for (const item of keywordResult.items) {
+            if (!seenIds.has(item.contentid)) {
+              seenIds.add(item.contentid);
+              allItems.push(item);
+            }
+          }
+          totalCount = Math.max(totalCount, keywordResult.totalCount);
+        } catch (err) {
+          console.log(`키워드 '${keyword}' 검색 실패:`, err);
+        }
+      }
+      
+      items = allItems.slice(0, 10);
     } else {
+      // 키워드 없는 테마: 지역기반 검색
       const contentTypeId = theme.contentTypeIds[0];
       const params: Record<string, string | number> = {
         numOfRows: 10,
@@ -180,22 +210,6 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
       const result = await fetchFromTourApi("areaBasedList2", params);
       items = result.items;
       totalCount = result.totalCount;
-
-      if (theme.keywords && theme.keywords.length > 0 && items.length < 5) {
-        const keywordResult = await fetchFromTourApi("searchKeyword2", {
-          numOfRows: 5,
-          pageNo: 1,
-          keyword: theme.keywords[0],
-          contentTypeId,
-        });
-        
-        const existingIds = new Set(items.map((i) => i.contentid));
-        const newItems = keywordResult.items.filter(
-          (i: any) => !existingIds.has(i.contentid)
-        );
-        items = [...items, ...newItems].slice(0, 10);
-        totalCount = Math.max(totalCount, keywordResult.totalCount);
-      }
     }
 
     const isFestival = theme.id === "festival";

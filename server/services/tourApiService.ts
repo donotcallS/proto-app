@@ -317,10 +317,6 @@ export async function getDestinationDetail(contentId: string): Promise<any | nul
   try {
     const result = await fetchFromTourApi("detailCommon2", {
       contentId,
-      defaultYN: "Y",
-      overviewYN: "Y",
-      addrinfoYN: "Y",
-      mapinfoYN: "Y",
     });
 
     if (result.items.length === 0) return null;

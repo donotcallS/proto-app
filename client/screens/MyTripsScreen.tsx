@@ -222,6 +222,9 @@ export default function MyTripsScreen() {
     return tripDate < now || booking.status === "cancelled";
   });
 
+  const isDriver = user?.isDriver;
+  const tripLabel = isDriver ? "운행" : "여행";
+
   const renderHeader = () => (
     <View style={styles.filterContainer}>
       <Pressable
@@ -243,7 +246,7 @@ export default function MyTripsScreen() {
             { color: filter === "upcoming" ? "#FFFFFF" : theme.text },
           ]}
         >
-          예정된 여행
+          예정된 {tripLabel}
         </ThemedText>
       </Pressable>
       <Pressable
@@ -265,7 +268,7 @@ export default function MyTripsScreen() {
             { color: filter === "past" ? "#FFFFFF" : theme.text },
           ]}
         >
-          지난 여행
+          지난 {tripLabel}
         </ThemedText>
       </Pressable>
     </View>
@@ -279,15 +282,17 @@ export default function MyTripsScreen() {
         resizeMode="contain"
       />
       <ThemedText type="h4" style={styles.emptyTitle}>
-        {filter === "upcoming" ? "예정된 여행이 없어요" : "지난 여행이 없어요"}
+        {filter === "upcoming" ? `예정된 ${tripLabel}이 없어요` : `지난 ${tripLabel}이 없어요`}
       </ThemedText>
       <ThemedText
         type="body"
         style={{ color: theme.textSecondary, textAlign: "center" }}
       >
         {filter === "upcoming"
-          ? "홈에서 마음에 드는 여행을\n예약해보세요!"
-          : "여행 기록이 이곳에 저장됩니다."}
+          ? isDriver
+            ? "운행 등록 탭에서\n새 운행을 등록해보세요!"
+            : "홈에서 마음에 드는 여행을\n예약해보세요!"
+          : `${tripLabel} 기록이 이곳에 저장됩니다.`}
       </ThemedText>
     </View>
   );

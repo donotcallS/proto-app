@@ -75,7 +75,7 @@ export default function MainTabNavigator() {
         name="MyTripsTab"
         component={MyTripsStackNavigator}
         options={{
-          title: "내 여행",
+          title: user?.isDriver ? "내 운행" : "내 여행",
           tabBarIcon: ({ color, size }) => (
             <Feather name="calendar" size={size} color={color} />
           ),

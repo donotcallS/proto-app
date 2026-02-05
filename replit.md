@@ -113,6 +113,11 @@ CREATE TABLE bookings (
 - `PATCH /api/bookings/:id/cancel` - 예약 취소
 
 ## Recent Changes
+- 기사 모드 UI 개선 (2026-02-05)
+  - "내 여행" → "내 운행" 탭/헤더 동적 변경
+  - 필터 버튼 및 빈 상태 메시지도 모드에 따라 변경
+- 검색 화면 DB 연동 (2026-02-05)
+  - SearchScreen에서 tripApi.getAll()로 운행 목록 조회
 - 클라이언트-서버 API 연동 완료 (2026-02-05)
   - client/lib/api.ts 생성 (userApi, tripApi, bookingApi)
   - UserContext API 연동 (AsyncStorage는 세션 캐시용)

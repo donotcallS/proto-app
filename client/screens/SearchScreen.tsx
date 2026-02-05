@@ -7,7 +7,6 @@ import {
   TextInput,
   Image,
   Pressable,
-  Dimensions,
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,11 +25,10 @@ import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface DestinationData {
@@ -39,15 +37,11 @@ interface DestinationData {
   thumbnail: string;
   description: string;
   area: string;
-  startDate?: string;
-  endDate?: string;
 }
 
 interface ThemeData {
   id: string;
   name: string;
-  icon: string;
-  color: string;
   destinations: DestinationData[];
 }
 
@@ -58,14 +52,60 @@ interface ThemesResponse {
   };
 }
 
-function DestinationCard({
-  destination,
-  index,
+interface TripListing {
+  id: string;
+  departure: string;
+  destination: string;
+  thumbnail: string;
+  driverName: string;
+  departureDate: string;
+  currentPassengers: number;
+  minPassengers: number;
+  maxPassengers: number;
+  pricePerPerson: number;
+  status: "recruiting" | "confirmed";
+  contentId: string;
+}
+
+const DEPARTURES = ["서울", "인천", "수원", "대전", "부산", "광주", "대구"];
+
+function generateTripListings(destinations: DestinationData[]): TripListing[] {
+  const driverNames = ["김기사", "이기사", "박기사", "최기사", "정기사", "한기사", "오기사", "유기사", "조기사", "임기사"];
+  const today = new Date();
+  
+  return destinations.slice(0, 10).map((dest, index) => {
+    const departureDate = new Date(today);
+    departureDate.setDate(today.getDate() + Math.floor(Math.random() * 14) + 1);
+    
+    const minPassengers = Math.floor(Math.random() * 5) + 8;
+    const currentPassengers = Math.floor(Math.random() * minPassengers);
+    const isConfirmed = currentPassengers >= minPassengers;
+    
+    return {
+      id: `trip_${dest.contentId}`,
+      departure: DEPARTURES[index % DEPARTURES.length],
+      destination: dest.title,
+      thumbnail: dest.thumbnail,
+      driverName: driverNames[index % driverNames.length],
+      departureDate: departureDate.toISOString(),
+      currentPassengers,
+      minPassengers,
+      maxPassengers: minPassengers + 5,
+      pricePerPerson: (Math.floor(Math.random() * 10) + 3) * 10000,
+      status: isConfirmed ? "confirmed" : "recruiting",
+      contentId: dest.contentId,
+    };
+  });
+}
+
+function TripCard({
+  trip,
   onPress,
+  index,
 }: {
-  destination: DestinationData;
-  index: number;
+  trip: TripListing;
   onPress: () => void;
+  index: number;
 }) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
@@ -74,8 +114,21 @@ function DestinationCard({
     transform: [{ scale: scale.value }],
   }));
 
+  const seatsLeft = trip.maxPassengers - trip.currentPassengers;
+  const progress = trip.currentPassengers / trip.minPassengers;
+  const isConfirmed = trip.status === "confirmed";
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
+    const weekday = weekdays[date.getDay()];
+    return `${month}월 ${day}일 (${weekday})`;
+  };
+
   return (
-    <Animated.View entering={FadeInDown.delay(index * 60).springify()}>
+    <Animated.View entering={FadeInDown.delay(index * 80).springify()}>
       <AnimatedPressable
         onPress={onPress}
         onPressIn={() => {
@@ -87,36 +140,101 @@ function DestinationCard({
         style={animatedStyle}
       >
         <View
-          style={[styles.destinationCard, { backgroundColor: theme.backgroundDefault }]}
+          style={[styles.tripCard, { backgroundColor: theme.backgroundDefault }]}
         >
           <Image
-            source={{ uri: destination.thumbnail }}
-            style={styles.destinationImage}
+            source={{ uri: trip.thumbnail }}
+            style={styles.tripImage}
             resizeMode="cover"
           />
-          <View style={styles.destinationContent}>
-            <ThemedText type="h4" numberOfLines={1}>
-              {destination.title}
-            </ThemedText>
-            <View style={styles.locationRow}>
-              <Feather name="map-pin" size={13} color={theme.textSecondary} />
-              <ThemedText
-                type="small"
-                style={{ color: theme.textSecondary, marginLeft: 4, flex: 1 }}
-                numberOfLines={1}
+          <View style={styles.tripContent}>
+            <View style={styles.tripHeader}>
+              <View style={styles.routeContainer}>
+                <ThemedText type="h4" numberOfLines={1}>
+                  {trip.departure}
+                </ThemedText>
+                <Feather
+                  name="arrow-right"
+                  size={14}
+                  color={theme.primary}
+                  style={styles.arrowIcon}
+                />
+                <ThemedText type="h4" numberOfLines={1} style={{ flex: 1 }}>
+                  {trip.destination}
+                </ThemedText>
+              </View>
+              <View
+                style={[
+                  styles.statusBadge,
+                  {
+                    backgroundColor: isConfirmed
+                      ? Colors.light.success + "20"
+                      : Colors.light.warning + "20",
+                  },
+                ]}
               >
-                {destination.area}
-              </ThemedText>
+                <ThemedText
+                  type="small"
+                  style={{
+                    color: isConfirmed
+                      ? Colors.light.success
+                      : Colors.light.warning,
+                    fontWeight: "600",
+                  }}
+                >
+                  {isConfirmed ? "확정" : "모집중"}
+                </ThemedText>
+              </View>
             </View>
-            {destination.description ? (
-              <ThemedText
-                type="small"
-                style={{ color: theme.textSecondary, marginTop: Spacing.xs }}
-                numberOfLines={2}
-              >
-                {destination.description}
-              </ThemedText>
-            ) : null}
+
+            <View style={styles.tripDetails}>
+              <View style={styles.detailRow}>
+                <Feather name="calendar" size={13} color={theme.textSecondary} />
+                <ThemedText
+                  type="small"
+                  style={{ color: theme.textSecondary, marginLeft: 4 }}
+                >
+                  {formatDate(trip.departureDate)}
+                </ThemedText>
+              </View>
+              <View style={styles.detailRow}>
+                <Feather name="user" size={13} color={theme.textSecondary} />
+                <ThemedText
+                  type="small"
+                  style={{ color: theme.textSecondary, marginLeft: 4 }}
+                >
+                  {trip.driverName}
+                </ThemedText>
+              </View>
+            </View>
+
+            <View style={styles.tripFooter}>
+              <View style={styles.seatsContainer}>
+                <View
+                  style={[styles.progressBar, { backgroundColor: theme.border }]}
+                >
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${Math.min(progress * 100, 100)}%`,
+                        backgroundColor:
+                          progress >= 1 ? Colors.light.success : theme.primary,
+                      },
+                    ]}
+                  />
+                </View>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  {trip.currentPassengers}/{trip.minPassengers}명 | 잔여{" "}
+                  {seatsLeft}석
+                </ThemedText>
+              </View>
+              <View style={styles.priceContainer}>
+                <ThemedText type="h4" style={{ color: theme.primary }}>
+                  {trip.pricePerPerson.toLocaleString()}원
+                </ThemedText>
+              </View>
+            </View>
           </View>
         </View>
       </AnimatedPressable>
@@ -139,34 +257,34 @@ export default function SearchScreen() {
     queryKey: ["/api/destinations/themes"],
   });
 
-  const allDestinations = useMemo(() => {
+  const tripListings = useMemo(() => {
     if (!data?.data?.themes) return [];
-    const destinations: DestinationData[] = [];
+    const allDestinations: DestinationData[] = [];
     const seenIds = new Set<string>();
     
-    for (const theme of data.data.themes) {
-      for (const dest of theme.destinations) {
-        if (!seenIds.has(dest.contentId)) {
+    for (const themeData of data.data.themes) {
+      for (const dest of themeData.destinations) {
+        if (!seenIds.has(dest.contentId) && dest.thumbnail) {
           seenIds.add(dest.contentId);
-          destinations.push(dest);
+          allDestinations.push(dest);
         }
-        if (destinations.length >= 10) break;
+        if (allDestinations.length >= 10) break;
       }
-      if (destinations.length >= 10) break;
+      if (allDestinations.length >= 10) break;
     }
-    return destinations;
+    
+    return generateTripListings(allDestinations);
   }, [data]);
 
-  const filteredDestinations = useMemo(() => {
-    if (!searchQuery.trim()) return allDestinations;
+  const filteredTrips = useMemo(() => {
+    if (!searchQuery.trim()) return tripListings;
     const query = searchQuery.toLowerCase();
-    return allDestinations.filter(
-      (dest) =>
-        dest.title.toLowerCase().includes(query) ||
-        dest.area.toLowerCase().includes(query) ||
-        (dest.description && dest.description.toLowerCase().includes(query))
+    return tripListings.filter(
+      (trip) =>
+        trip.departure.toLowerCase().includes(query) ||
+        trip.destination.toLowerCase().includes(query)
     );
-  }, [allDestinations, searchQuery]);
+  }, [tripListings, searchQuery]);
 
   const handleSearch = () => {
     setSearchQuery(searchInput.trim());
@@ -178,9 +296,9 @@ export default function SearchScreen() {
     setSearchQuery("");
   };
 
-  const handleDestinationPress = (destination: DestinationData) => {
+  const handleTripPress = (trip: TripListing) => {
     Haptics.selectionAsync();
-    navigation.navigate("DestinationDetail", { contentId: destination.contentId });
+    navigation.navigate("DestinationDetail", { contentId: trip.contentId });
   };
 
   const renderHeader = () => (
@@ -194,7 +312,7 @@ export default function SearchScreen() {
         <Feather name="search" size={20} color={theme.textSecondary} />
         <TextInput
           style={[styles.searchInput, { color: theme.text }]}
-          placeholder="여행지 이름 또는 지역 검색"
+          placeholder="출발지 또는 도착지 검색"
           placeholderTextColor={theme.textSecondary}
           value={searchInput}
           onChangeText={setSearchInput}
@@ -217,13 +335,13 @@ export default function SearchScreen() {
       </View>
       <View style={styles.resultInfo}>
         <ThemedText type="body" style={{ fontWeight: "600" }}>
-          {searchQuery ? `"${searchQuery}" 검색 결과` : "추천 여행지"}
+          {searchQuery ? `"${searchQuery}" 검색 결과` : "모집 중인 여행"}
         </ThemedText>
         <View
           style={[styles.countBadge, { backgroundColor: theme.primary + "20" }]}
         >
           <ThemedText type="small" style={{ color: theme.primary }}>
-            {filteredDestinations.length}개
+            {filteredTrips.length}개
           </ThemedText>
         </View>
       </View>
@@ -234,7 +352,7 @@ export default function SearchScreen() {
     <View style={styles.emptyContainer}>
       <Feather name="search" size={48} color={theme.textSecondary} />
       <ThemedText type="h4" style={styles.emptyTitle}>
-        {searchQuery ? "검색 결과가 없어요" : "여행지가 없어요"}
+        {searchQuery ? "검색 결과가 없어요" : "등록된 여행이 없어요"}
       </ThemedText>
       <ThemedText
         type="body"
@@ -242,7 +360,7 @@ export default function SearchScreen() {
       >
         {searchQuery
           ? "다른 검색어로 시도해보세요"
-          : "잠시 후 다시 확인해주세요"}
+          : "곧 새로운 여행이 등록될 거예요"}
       </ThemedText>
     </View>
   );
@@ -252,7 +370,7 @@ export default function SearchScreen() {
       <View style={[styles.loadingContainer, { backgroundColor: theme.backgroundRoot }]}>
         <ActivityIndicator size="large" color={theme.primary} />
         <ThemedText style={{ marginTop: Spacing.md, color: theme.textSecondary }}>
-          여행지 정보를 불러오는 중...
+          여행 정보를 불러오는 중...
         </ThemedText>
       </View>
     );
@@ -268,13 +386,13 @@ export default function SearchScreen() {
         flexGrow: 1,
       }}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
-      data={filteredDestinations}
-      keyExtractor={(item) => item.contentId}
+      data={filteredTrips}
+      keyExtractor={(item) => item.id}
       renderItem={({ item, index }) => (
-        <DestinationCard
-          destination={item}
+        <TripCard
+          trip={item}
           index={index}
-          onPress={() => handleDestinationPress(item)}
+          onPress={() => handleTripPress(item)}
         />
       )}
       ListHeaderComponent={renderHeader}
@@ -331,22 +449,68 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.full,
   },
-  destinationCard: {
+  tripCard: {
     borderRadius: BorderRadius.lg,
     overflow: "hidden",
   },
-  destinationImage: {
+  tripImage: {
     width: "100%",
-    height: 160,
+    height: 140,
     backgroundColor: "#E0E0E0",
   },
-  destinationContent: {
+  tripContent: {
     padding: Spacing.md,
   },
-  locationRow: {
+  tripHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.sm,
+  },
+  routeContainer: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    marginTop: Spacing.xs,
+    marginRight: Spacing.sm,
+  },
+  arrowIcon: {
+    marginHorizontal: Spacing.xs,
+  },
+  statusBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.xs,
+  },
+  tripDetails: {
+    flexDirection: "row",
+    gap: Spacing.lg,
+    marginBottom: Spacing.sm,
+  },
+  detailRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  tripFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+  },
+  seatsContainer: {
+    flex: 1,
+    marginRight: Spacing.md,
+  },
+  progressBar: {
+    height: 5,
+    borderRadius: 3,
+    marginBottom: Spacing.xs,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+  priceContainer: {
+    alignItems: "flex-end",
   },
   emptyContainer: {
     flex: 1,

@@ -22,7 +22,7 @@ export interface TripData {
   minPassengers: number;
   maxPassengers: number;
   pricePerPerson: number;
-  status: "recruiting" | "confirmed";
+  status: "recruiting" | "confirmed" | "cancelled" | "completed";
   contentId: string;
 }
 

@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import Animated, {
@@ -23,88 +23,22 @@ import Animated, {
   FadeInDown,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { useQuery } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
-import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { RootStackParamList, TripData } from "@/navigation/RootStackNavigator";
+import { Trip } from "@/types";
+import { tripApi } from "@/lib/api";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-interface DestinationData {
-  contentId: string;
-  title: string;
-  thumbnail: string;
-  description: string;
-  area: string;
-}
-
-interface ThemeData {
-  id: string;
-  name: string;
-  destinations: DestinationData[];
-}
-
-interface ThemesResponse {
-  success: boolean;
-  data: {
-    themes: ThemeData[];
-  };
-}
-
-interface TripListing {
-  id: string;
-  departure: string;
-  destination: string;
-  thumbnail: string;
-  driverName: string;
-  departureDate: string;
-  currentPassengers: number;
-  minPassengers: number;
-  maxPassengers: number;
-  pricePerPerson: number;
-  status: "recruiting" | "confirmed";
-  contentId: string;
-}
-
-const DEPARTURES = ["서울", "인천", "수원", "대전", "부산", "광주", "대구"];
-
-function generateTripListings(destinations: DestinationData[]): TripListing[] {
-  const driverNames = ["김기사", "이기사", "박기사", "최기사", "정기사", "한기사", "오기사", "유기사", "조기사", "임기사"];
-  const today = new Date();
-  
-  return destinations.slice(0, 10).map((dest, index) => {
-    const departureDate = new Date(today);
-    departureDate.setDate(today.getDate() + Math.floor(Math.random() * 14) + 1);
-    
-    const minPassengers = Math.floor(Math.random() * 5) + 8;
-    const currentPassengers = Math.floor(Math.random() * minPassengers);
-    const isConfirmed = currentPassengers >= minPassengers;
-    
-    return {
-      id: `trip_${dest.contentId}`,
-      departure: DEPARTURES[index % DEPARTURES.length],
-      destination: dest.title,
-      thumbnail: dest.thumbnail,
-      driverName: driverNames[index % driverNames.length],
-      departureDate: departureDate.toISOString(),
-      currentPassengers,
-      minPassengers,
-      maxPassengers: minPassengers + 5,
-      pricePerPerson: (Math.floor(Math.random() * 10) + 3) * 10000,
-      status: isConfirmed ? "confirmed" : "recruiting",
-      contentId: dest.contentId,
-    };
-  });
-}
 
 function TripCard({
   trip,
   onPress,
   index,
 }: {
-  trip: TripListing;
+  trip: Trip;
   onPress: () => void;
   index: number;
 }) {
@@ -143,11 +77,17 @@ function TripCard({
         <View
           style={[styles.tripCard, { backgroundColor: theme.backgroundDefault }]}
         >
-          <Image
-            source={{ uri: trip.thumbnail }}
-            style={styles.tripImage}
-            resizeMode="cover"
-          />
+          {trip.thumbnail ? (
+            <Image
+              source={{ uri: trip.thumbnail }}
+              style={styles.tripImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={[styles.tripImage, { backgroundColor: theme.backgroundSecondary, alignItems: "center", justifyContent: "center" }]}>
+              <Feather name="map-pin" size={32} color={theme.textSecondary} />
+            </View>
+          )}
           <View style={styles.tripContent}>
             <View style={styles.tripHeader}>
               <View style={styles.routeContainer}>
@@ -251,41 +191,45 @@ export default function SearchScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const { data, isLoading, refetch, isRefetching } = useQuery<ThemesResponse>({
-    queryKey: ["/api/destinations/themes"],
-  });
-
-  const tripListings = useMemo(() => {
-    if (!data?.data?.themes) return [];
-    const allDestinations: DestinationData[] = [];
-    const seenIds = new Set<string>();
-    
-    for (const themeData of data.data.themes) {
-      for (const dest of themeData.destinations) {
-        if (!seenIds.has(dest.contentId) && dest.thumbnail) {
-          seenIds.add(dest.contentId);
-          allDestinations.push(dest);
-        }
-        if (allDestinations.length >= 10) break;
-      }
-      if (allDestinations.length >= 10) break;
+  const loadTrips = async () => {
+    try {
+      const allTrips = await tripApi.getAll();
+      setTrips(allTrips);
+    } catch (error) {
+      console.error("Failed to load trips:", error);
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
     }
-    
-    return generateTripListings(allDestinations);
-  }, [data]);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      loadTrips();
+    }, [])
+  );
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    loadTrips();
+  };
 
   const filteredTrips = useMemo(() => {
-    if (!searchQuery.trim()) return tripListings;
+    if (!searchQuery.trim()) return trips;
     const query = searchQuery.toLowerCase();
-    return tripListings.filter(
+    return trips.filter(
       (trip) =>
         trip.departure.toLowerCase().includes(query) ||
         trip.destination.toLowerCase().includes(query)
     );
-  }, [tripListings, searchQuery]);
+  }, [trips, searchQuery]);
 
   const handleSearch = useCallback(() => {
     Keyboard.dismiss();
@@ -298,9 +242,23 @@ export default function SearchScreen() {
     setSearchQuery("");
   }, []);
 
-  const handleTripPress = (trip: TripListing) => {
+  const handleTripPress = (trip: Trip) => {
     Haptics.selectionAsync();
-    navigation.navigate("TripBooking", { trip });
+    const tripData: TripData = {
+      id: trip.id,
+      departure: trip.departure,
+      destination: trip.destination,
+      thumbnail: trip.thumbnail || "",
+      driverName: trip.driverName,
+      departureDate: trip.departureDate,
+      currentPassengers: trip.currentPassengers,
+      minPassengers: trip.minPassengers,
+      maxPassengers: trip.maxPassengers,
+      pricePerPerson: trip.pricePerPerson,
+      status: trip.status,
+      contentId: trip.destinationContentId || "",
+    };
+    navigation.navigate("TripBooking", { trip: tripData });
   };
 
   const renderListHeader = useCallback(() => (
@@ -330,7 +288,7 @@ export default function SearchScreen() {
       >
         {searchQuery
           ? "다른 검색어로 시도해보세요"
-          : "곧 새로운 여행이 등록될 거예요"}
+          : "기사 모드에서 운행을 등록해보세요"}
       </ThemedText>
     </View>
   );
@@ -404,8 +362,8 @@ export default function SearchScreen() {
         ItemSeparatorComponent={() => <View style={{ height: Spacing.md }} />}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={refetch}
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
             tintColor={theme.primary}
           />
         }

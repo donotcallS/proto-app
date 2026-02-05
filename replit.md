@@ -6,7 +6,8 @@
 ## Tech Stack
 - **Frontend**: React Native (Expo)
 - **Backend**: Express.js
-- **Storage**: AsyncStorage (로컬 저장소)
+- **Database**: PostgreSQL (Replit 내장 Neon)
+- **ORM**: Drizzle ORM
 - **State Management**: React Context + TanStack Query
 
 ## Project Structure
@@ -55,10 +56,64 @@ client/
 - Frontend: `npm run expo:dev` (포트 8081)
 - Backend: `npm run server:dev` (포트 5000)
 
+## Database Schema
+```sql
+-- 사용자 테이블
+CREATE TABLE users (
+  id VARCHAR(50) PRIMARY KEY,
+  username VARCHAR(100) UNIQUE NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  phone VARCHAR(20),
+  is_driver BOOLEAN DEFAULT false,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 운행 테이블
+CREATE TABLE trips (
+  id VARCHAR(50) PRIMARY KEY,
+  driver_id VARCHAR(50) REFERENCES users(id),
+  driver_name VARCHAR(100) NOT NULL,
+  departure VARCHAR(100) NOT NULL,
+  destination VARCHAR(100) NOT NULL,
+  destination_content_id VARCHAR(50),
+  thumbnail TEXT,
+  departure_date TIMESTAMP NOT NULL,
+  min_passengers INTEGER DEFAULT 4,
+  max_passengers INTEGER DEFAULT 20,
+  current_passengers INTEGER DEFAULT 0,
+  price_per_person INTEGER NOT NULL,
+  description TEXT,
+  status VARCHAR(20) DEFAULT 'recruiting',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 예약 테이블
+CREATE TABLE bookings (
+  id VARCHAR(50) PRIMARY KEY,
+  trip_id VARCHAR(50) REFERENCES trips(id),
+  user_id VARCHAR(50) REFERENCES users(id),
+  user_name VARCHAR(100) NOT NULL,
+  seats INTEGER DEFAULT 1,
+  total_price INTEGER NOT NULL,
+  status VARCHAR(20) DEFAULT 'confirmed',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(trip_id, user_id)
+);
+```
+
+## API Endpoints
+- `POST /api/users` - 사용자 생성/로그인
+- `GET /api/users/:id` - 사용자 조회
+- `PATCH /api/users/:id/driver` - 기사 모드 전환
+- `GET /api/trips` - 운행 목록 조회
+- `POST /api/trips` - 운행 등록
+- `GET /api/trips/:id` - 운행 상세 조회
+- `GET /api/bookings/user/:userId` - 사용자 예약 목록
+- `POST /api/bookings` - 예약 생성
+- `PATCH /api/bookings/:id/cancel` - 예약 취소
+
 ## Recent Changes
+- PostgreSQL 데이터베이스 적용 (2026-02-05)
+- API 라우트 구현 (users, trips, bookings)
+- 검색 화면 예약 페이지 연결 (2026-02-05)
 - Initial MVP 구현 (2026-01-21)
-- 로그인/회원가입 화면
-- 여행 목록 및 상세 화면
-- 예약 기능
-- 운행 등록 기능 (기사용)
-- 프로필 및 설정 화면

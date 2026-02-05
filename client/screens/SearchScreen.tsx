@@ -300,7 +300,7 @@ export default function SearchScreen() {
 
   const handleTripPress = (trip: TripListing) => {
     Haptics.selectionAsync();
-    navigation.navigate("DestinationDetail", { contentId: trip.contentId });
+    navigation.navigate("TripBooking", { trip });
   };
 
   const renderListHeader = useCallback(() => (

@@ -1,0 +1,211 @@
+import React from "react";
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  Image,
+  Pressable,
+  Linking,
+  ActivityIndicator,
+  Dimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderHeight } from "@react-navigation/elements";
+import { useRoute, RouteProp } from "@react-navigation/native";
+import { Feather } from "@expo/vector-icons";
+import { useQuery } from "@tanstack/react-query";
+
+import { ThemedText } from "@/components/ThemedText";
+import { Spacing, BorderRadius } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+interface DestinationDetail {
+  contentId: string;
+  title: string;
+  thumbnail: string;
+  description: string;
+  address: string;
+  addressDetail: string;
+  area: string;
+  latitude: string;
+  longitude: string;
+  phone: string;
+  homepage: string;
+}
+
+export default function DestinationDetailScreen() {
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
+  const { theme } = useTheme();
+  const route = useRoute<RouteProp<RootStackParamList, "DestinationDetail">>();
+  const { contentId } = route.params;
+
+  const { data, isLoading, isError } = useQuery<{ success: boolean; data: DestinationDetail }>({
+    queryKey: ["/api/destinations", contentId],
+  });
+
+  const destination = data?.data;
+
+  const handleCall = () => {
+    if (destination?.phone) {
+      Linking.openURL(`tel:${destination.phone}`);
+    }
+  };
+
+  const handleOpenMap = () => {
+    if (destination?.latitude && destination?.longitude) {
+      const url = `https://map.kakao.com/link/map/${destination.title},${destination.latitude},${destination.longitude}`;
+      Linking.openURL(url);
+    }
+  };
+
+  const handleOpenHomepage = () => {
+    if (destination?.homepage) {
+      const urlMatch = destination.homepage.match(/href="([^"]+)"/);
+      const url = urlMatch ? urlMatch[1] : destination.homepage;
+      Linking.openURL(url);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: theme.backgroundRoot }]}>
+        <ActivityIndicator size="large" color={theme.primary} />
+      </View>
+    );
+  }
+
+  if (isError || !destination) {
+    return (
+      <View style={[styles.errorContainer, { backgroundColor: theme.backgroundRoot }]}>
+        <Feather name="alert-circle" size={48} color={theme.textSecondary} />
+        <ThemedText style={{ marginTop: Spacing.md, color: theme.textSecondary }}>
+          여행지 정보를 불러올 수 없습니다
+        </ThemedText>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
+      contentContainerStyle={{
+        paddingTop: headerHeight,
+        paddingBottom: insets.bottom + Spacing.xl,
+      }}
+    >
+      <Image
+        source={{ uri: destination.thumbnail }}
+        style={styles.image}
+        resizeMode="cover"
+      />
+
+      <View style={styles.content}>
+        <ThemedText type="h2">{destination.title}</ThemedText>
+        <View style={styles.locationRow}>
+          <Feather name="map-pin" size={16} color={theme.textSecondary} />
+          <ThemedText
+            type="body"
+            style={{ color: theme.textSecondary, marginLeft: Spacing.xs, flex: 1 }}
+          >
+            {destination.address} {destination.addressDetail}
+          </ThemedText>
+        </View>
+
+        {destination.description ? (
+          <View style={styles.section}>
+            <ThemedText type="h4" style={{ marginBottom: Spacing.sm }}>
+              소개
+            </ThemedText>
+            <ThemedText type="body" style={{ lineHeight: 24, color: theme.textSecondary }}>
+              {destination.description.replace(/<[^>]*>/g, "")}
+            </ThemedText>
+          </View>
+        ) : null}
+
+        <View style={styles.actionButtons}>
+          {destination.phone ? (
+            <Pressable
+              onPress={handleCall}
+              style={[styles.actionButton, { backgroundColor: theme.primary + "15" }]}
+            >
+              <Feather name="phone" size={20} color={theme.primary} />
+              <ThemedText style={{ color: theme.primary, marginLeft: Spacing.sm }}>
+                전화하기
+              </ThemedText>
+            </Pressable>
+          ) : null}
+
+          {destination.latitude && destination.longitude ? (
+            <Pressable
+              onPress={handleOpenMap}
+              style={[styles.actionButton, { backgroundColor: theme.primary + "15" }]}
+            >
+              <Feather name="map" size={20} color={theme.primary} />
+              <ThemedText style={{ color: theme.primary, marginLeft: Spacing.sm }}>
+                지도보기
+              </ThemedText>
+            </Pressable>
+          ) : null}
+
+          {destination.homepage ? (
+            <Pressable
+              onPress={handleOpenHomepage}
+              style={[styles.actionButton, { backgroundColor: theme.primary + "15" }]}
+            >
+              <Feather name="globe" size={20} color={theme.primary} />
+              <ThemedText style={{ color: theme.primary, marginLeft: Spacing.sm }}>
+                홈페이지
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  errorContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  image: {
+    width: SCREEN_WIDTH,
+    height: SCREEN_WIDTH * 0.7,
+    backgroundColor: "#E0E0E0",
+  },
+  content: {
+    padding: Spacing.lg,
+  },
+  locationRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    marginTop: Spacing.sm,
+  },
+  section: {
+    marginTop: Spacing.lg,
+  },
+  actionButtons: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    marginTop: Spacing.lg,
+  },
+  actionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+  },
+});

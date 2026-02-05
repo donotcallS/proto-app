@@ -3,6 +3,8 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import TripDetailScreen from "@/screens/TripDetailScreen";
 import LoginScreen from "@/screens/LoginScreen";
+import DestinationDetailScreen from "@/screens/DestinationDetailScreen";
+import ThemeDestinationsScreen from "@/screens/ThemeDestinationsScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useUser } from "@/context/UserContext";
 import { ActivityIndicator, View } from "react-native";
@@ -11,6 +13,8 @@ import { useTheme } from "@/hooks/useTheme";
 export type RootStackParamList = {
   Main: undefined;
   TripDetail: { tripId: string };
+  DestinationDetail: { contentId: string };
+  ThemeDestinations: { themeId: string };
   Login: undefined;
 };
 
@@ -50,6 +54,20 @@ export default function RootStackNavigator() {
             component={TripDetailScreen}
             options={{
               headerTitle: "여행 상세",
+            }}
+          />
+          <Stack.Screen
+            name="DestinationDetail"
+            component={DestinationDetailScreen}
+            options={{
+              headerTitle: "여행지 정보",
+            }}
+          />
+          <Stack.Screen
+            name="ThemeDestinations"
+            component={ThemeDestinationsScreen}
+            options={{
+              headerTitle: "테마별 여행지",
             }}
           />
         </>

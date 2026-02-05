@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import {
   View,
   FlatList,
@@ -8,11 +8,12 @@ import {
   Pressable,
   ScrollView,
   Dimensions,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import Animated, {
@@ -23,6 +24,7 @@ import Animated, {
   FadeInRight,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
+import { useQuery } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Colors } from "@/constants/theme";
@@ -34,67 +36,33 @@ const DESTINATION_WIDTH = (SCREEN_WIDTH - Spacing.lg * 3) / 2;
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-const THEMES = [
-  { id: "wellness", name: "웰니스 관광", icon: "heart", color: "#4A90E2" },
-  { id: "beach", name: "바다여행", icon: "sun", color: "#48BB78" },
-  { id: "night", name: "야간관광", icon: "moon", color: "#805AD5" },
-  { id: "market", name: "전통시장", icon: "shopping-bag", color: "#F6AD55" },
-  { id: "hiking", name: "하이킹", icon: "trending-up", color: "#38A169" },
-  { id: "culture", name: "문화유산", icon: "book", color: "#DD6B20" },
-  { id: "camping", name: "캠핑", icon: "compass", color: "#319795" },
-  { id: "food", name: "맛집투어", icon: "coffee", color: "#E53E3E" },
-];
+interface ThemeData {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  destinations: DestinationData[];
+  totalCount: number;
+}
 
-const DESTINATIONS = [
-  {
-    id: "1",
-    name: "해운대 해수욕장",
-    location: "부산광역시",
-    image: require("../assets/images/dest-beach.jpg"),
-  },
-  {
-    id: "2",
-    name: "경복궁",
-    location: "서울특별시",
-    image: require("../assets/images/dest-temple.jpg"),
-  },
-  {
-    id: "3",
-    name: "설악산 국립공원",
-    location: "강원도 속초시",
-    image: require("../assets/images/dest-mountain.jpg"),
-  },
-  {
-    id: "4",
-    name: "광장시장",
-    location: "서울특별시",
-    image: require("../assets/images/dest-market.jpg"),
-  },
-  {
-    id: "5",
-    name: "청평호",
-    location: "경기도 가평군",
-    image: require("../assets/images/dest-lake.jpg"),
-  },
-  {
-    id: "6",
-    name: "진해 벚꽃길",
-    location: "경남 창원시",
-    image: require("../assets/images/dest-spring.jpg"),
-  },
-  {
-    id: "7",
-    name: "정동진",
-    location: "강원도 강릉시",
-    image: require("../assets/images/dest-sunset.jpg"),
-  },
-  {
-    id: "8",
-    name: "자라섬 캠핑장",
-    location: "경기도 가평군",
-    image: require("../assets/images/dest-camping.jpg"),
-  },
-];
+interface DestinationData {
+  contentId: string;
+  title: string;
+  thumbnail: string;
+  description: string;
+  area: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+interface ThemesResponse {
+  success: boolean;
+  data: {
+    themes: ThemeData[];
+    featured: DestinationData[];
+    isFallback: boolean;
+  };
+}
 
 function ThemeItem({
   theme,
@@ -102,7 +70,7 @@ function ThemeItem({
   isSelected,
   onPress,
 }: {
-  theme: (typeof THEMES)[0];
+  theme: ThemeData;
   index: number;
   isSelected: boolean;
   onPress: () => void;
@@ -113,6 +81,8 @@ function ThemeItem({
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
+
+  const iconName = theme.icon as keyof typeof Feather.glyphMap;
 
   return (
     <Animated.View entering={FadeInRight.delay(index * 50).springify()}>
@@ -138,19 +108,10 @@ function ThemeItem({
           ]}
         >
           <Feather
-            name={theme.icon as any}
+            name={iconName}
             size={24}
             color={isSelected ? "#FFFFFF" : theme.color}
           />
-          {isSelected ? (
-            <View
-              style={[styles.themeBadge, { backgroundColor: Colors.light.error }]}
-            >
-              <ThemedText type="small" style={styles.themeBadgeText}>
-                인기
-              </ThemedText>
-            </View>
-          ) : null}
         </View>
         <ThemedText
           type="small"
@@ -172,7 +133,7 @@ function DestinationCard({
   index,
   onPress,
 }: {
-  destination: (typeof DESTINATIONS)[0];
+  destination: DestinationData;
   index: number;
   onPress: () => void;
 }) {
@@ -200,20 +161,20 @@ function DestinationCard({
       >
         <View style={styles.destinationCard}>
           <Image
-            source={destination.image}
+            source={{ uri: destination.thumbnail }}
             style={styles.destinationImage}
             resizeMode="cover"
           />
           <View style={styles.destinationInfo}>
             <ThemedText type="h4" numberOfLines={1}>
-              {destination.name}
+              {destination.title}
             </ThemedText>
             <ThemedText
               type="small"
               style={{ color: theme.textSecondary }}
               numberOfLines={1}
             >
-              {destination.location}
+              {destination.area}
             </ThemedText>
           </View>
         </View>
@@ -230,85 +191,131 @@ export default function HomeScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedTheme, setSelectedTheme] = useState<string | null>("wellness");
+  const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setTimeout(() => setIsRefreshing(false), 500);
-  };
+  const { data, isLoading, isError, refetch, isRefetching } = useQuery<ThemesResponse>({
+    queryKey: ["/api/destinations/themes"],
+  });
 
-  const handleDestinationPress = (destination: (typeof DESTINATIONS)[0]) => {
+  const themes = data?.data?.themes || [];
+  const selectedTheme = themes.find((t) => t.id === selectedThemeId) || themes[0];
+  const destinations = selectedTheme?.destinations || [];
+
+  const handleDestinationPress = (destination: DestinationData) => {
     Haptics.selectionAsync();
+    navigation.navigate("DestinationDetail", { contentId: destination.contentId });
   };
 
-  const renderContent = () => (
-    <View style={styles.content}>
-      <View style={styles.sectionHeader}>
-        <ThemedText type="h3">테마별 여행</ThemedText>
-      </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.themeList}
-      >
-        {THEMES.map((themeItem, index) => (
-          <ThemeItem
-            key={themeItem.id}
-            theme={themeItem}
-            index={index}
-            isSelected={selectedTheme === themeItem.id}
-            onPress={() => {
-              setSelectedTheme(themeItem.id);
-              Haptics.selectionAsync();
-            }}
-          />
-        ))}
-      </ScrollView>
-
-      <View style={styles.sectionHeader}>
-        <ThemedText type="h3">인기 여행지</ThemedText>
-        <Pressable
-          onPress={() => Haptics.selectionAsync()}
-          style={styles.seeAllButton}
-        >
-          <ThemedText type="small" style={{ color: theme.primary }}>
-            더보기
-          </ThemedText>
-          <Feather name="chevron-right" size={16} color={theme.primary} />
-        </Pressable>
-      </View>
-      <View style={styles.destinationsGrid}>
-        {DESTINATIONS.map((destination, index) => (
-          <DestinationCard
-            key={destination.id}
-            destination={destination}
-            index={index}
-            onPress={() => handleDestinationPress(destination)}
-          />
-        ))}
-      </View>
-
-      <Animated.View
-        entering={FadeInDown.delay(600).springify()}
-        style={[styles.ctaCard, { backgroundColor: theme.primary + "15" }]}
-      >
-        <View style={styles.ctaContent}>
-          <ThemedText type="h4" style={{ color: theme.primary }}>
-            여행을 찾고 계신가요?
-          </ThemedText>
-          <ThemedText
-            type="small"
-            style={{ color: theme.textSecondary, marginTop: 4 }}
-          >
-            검색 탭에서 모집 중인 여행을 확인하세요
+  const renderContent = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.primary} />
+          <ThemedText style={{ marginTop: Spacing.md, color: theme.textSecondary }}>
+            여행지 정보를 불러오는 중...
           </ThemedText>
         </View>
-        <Feather name="arrow-right" size={24} color={theme.primary} />
-      </Animated.View>
-    </View>
-  );
+      );
+    }
+
+    if (isError || themes.length === 0) {
+      return (
+        <View style={styles.errorContainer}>
+          <Feather name="alert-circle" size={48} color={theme.textSecondary} />
+          <ThemedText style={{ marginTop: Spacing.md, color: theme.textSecondary }}>
+            여행지 정보를 불러올 수 없습니다
+          </ThemedText>
+          <Pressable
+            onPress={() => refetch()}
+            style={[styles.retryButton, { backgroundColor: theme.primary }]}
+          >
+            <ThemedText style={{ color: "#FFFFFF" }}>다시 시도</ThemedText>
+          </Pressable>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.content}>
+        <View style={styles.sectionHeader}>
+          <ThemedText type="h3">테마별 여행</ThemedText>
+          {data?.data?.isFallback ? (
+            <View style={[styles.fallbackBadge, { backgroundColor: theme.warning + "20" }]}>
+              <ThemedText type="small" style={{ color: theme.warning }}>
+                샘플 데이터
+              </ThemedText>
+            </View>
+          ) : null}
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.themeList}
+        >
+          {themes.map((themeItem, index) => (
+            <ThemeItem
+              key={themeItem.id}
+              theme={themeItem}
+              index={index}
+              isSelected={(selectedThemeId || themes[0]?.id) === themeItem.id}
+              onPress={() => {
+                setSelectedThemeId(themeItem.id);
+                Haptics.selectionAsync();
+              }}
+            />
+          ))}
+        </ScrollView>
+
+        <View style={styles.sectionHeader}>
+          <ThemedText type="h3">
+            {selectedTheme?.name || "인기 여행지"}
+          </ThemedText>
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync();
+              if (selectedTheme) {
+                navigation.navigate("ThemeDestinations", { themeId: selectedTheme.id });
+              }
+            }}
+            style={styles.seeAllButton}
+          >
+            <ThemedText type="small" style={{ color: theme.primary }}>
+              더보기
+            </ThemedText>
+            <Feather name="chevron-right" size={16} color={theme.primary} />
+          </Pressable>
+        </View>
+        <View style={styles.destinationsGrid}>
+          {destinations.slice(0, 6).map((destination, index) => (
+            <DestinationCard
+              key={destination.contentId}
+              destination={destination}
+              index={index}
+              onPress={() => handleDestinationPress(destination)}
+            />
+          ))}
+        </View>
+
+        <Animated.View
+          entering={FadeInDown.delay(600).springify()}
+          style={[styles.ctaCard, { backgroundColor: theme.primary + "15" }]}
+        >
+          <View style={styles.ctaContent}>
+            <ThemedText type="h4" style={{ color: theme.primary }}>
+              여행을 찾고 계신가요?
+            </ThemedText>
+            <ThemedText
+              type="small"
+              style={{ color: theme.textSecondary, marginTop: 4 }}
+            >
+              검색 탭에서 모집 중인 여행을 확인하세요
+            </ThemedText>
+          </View>
+          <Feather name="arrow-right" size={24} color={theme.primary} />
+        </Animated.View>
+      </View>
+    );
+  };
 
   return (
     <FlatList
@@ -324,8 +331,8 @@ export default function HomeScreen() {
       ListHeaderComponent={renderContent}
       refreshControl={
         <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={handleRefresh}
+          refreshing={isRefetching}
+          onRefresh={refetch}
           tintColor={theme.primary}
         />
       }
@@ -337,12 +344,35 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
+  loadingContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.xxl * 2,
+  },
+  errorContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.xxl * 2,
+  },
+  retryButton: {
+    marginTop: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+  },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: Spacing.md,
     marginTop: Spacing.lg,
+  },
+  fallbackBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.sm,
   },
   seeAllButton: {
     flexDirection: "row",
@@ -364,19 +394,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: Spacing.xs,
     borderWidth: 1,
-  },
-  themeBadge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  themeBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "700",
   },
   themeName: {
     textAlign: "center",
@@ -400,6 +417,7 @@ const styles = StyleSheet.create({
     width: "100%",
     height: DESTINATION_WIDTH * 0.7,
     borderRadius: BorderRadius.md,
+    backgroundColor: "#E0E0E0",
   },
   destinationInfo: {
     paddingTop: Spacing.sm,

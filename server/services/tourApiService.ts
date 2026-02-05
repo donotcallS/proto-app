@@ -91,14 +91,19 @@ async function fetchFromTourApi(
       throw new Error("TourAPI 응답 파싱 실패");
     }
     
+    if (!data?.response?.header) {
+      console.error("TourAPI 응답 구조 오류:", responseText.substring(0, 500));
+      throw new Error("TourAPI 응답 구조가 올바르지 않습니다");
+    }
+    
     if (data.response.header.resultCode !== "0000") {
       throw new Error(`TourAPI 에러: ${data.response.header.resultMsg}`);
     }
 
-    const items = data.response.body.items?.item || [];
+    const items = data.response.body?.items?.item || [];
     return {
       items: Array.isArray(items) ? items : [items],
-      totalCount: data.response.body.totalCount || 0,
+      totalCount: data.response.body?.totalCount || 0,
     };
   } catch (error) {
     console.error(`TourAPI 호출 실패 (${endpoint}):`, error);

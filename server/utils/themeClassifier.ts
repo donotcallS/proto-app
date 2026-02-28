@@ -11,13 +11,13 @@ export interface ThemeConfig {
 
 export const THEMES: ThemeConfig[] = [
   {
-    id: "daytrip",
-    name: "당일치기 근교 여행",
-    icon: "map-pin",
-    color: "#4A90E2",
-    contentTypeIds: [12, 14],
-    areaCode: [1, 31, 2], // 서울, 경기, 인천
-    cat3Codes: ["A01010100", "A02010100", "A02010200"],
+    id: "healing",
+    name: "자연·힐링",
+    icon: "heart",
+    color: "#805AD5",
+    contentTypeIds: [12, 28],
+    cat3Codes: ["A02010100", "A02010400", "A01010100", "A01010200"],
+    keywords: ["휴양림", "온천", "스파", "힐링", "자연"],
   },
   {
     id: "hiking",
@@ -29,13 +29,13 @@ export const THEMES: ThemeConfig[] = [
     keywords: ["둘레길", "트레킹", "등산", "산책로", "올레길"],
   },
   {
-    id: "healing",
-    name: "자연·힐링",
-    icon: "heart",
-    color: "#805AD5",
-    contentTypeIds: [12, 28],
-    cat3Codes: ["A02010100", "A02010400", "A01010100", "A01010200"],
-    keywords: ["휴양림", "온천", "스파", "힐링", "자연"],
+    id: "food",
+      name: "맛집 탐방",
+      icon: "coffee",
+      color: "#E53E3E",
+      contentTypeIds: [39],
+      cat3Codes: ["A05020100", "A05020200", "A05020700"],
+      keywords: ["맛집", "향토", "전통", "음식"],
   },
   {
     id: "festival",
@@ -45,13 +45,13 @@ export const THEMES: ThemeConfig[] = [
     contentTypeIds: [15],
   },
   {
-    id: "food",
-    name: "맛집 탐방",
-    icon: "coffee",
-    color: "#E53E3E",
-    contentTypeIds: [39],
-    cat3Codes: ["A05020100", "A05020200", "A05020700"],
-    keywords: ["맛집", "향토", "전통", "음식"],
+    id: "daytrip",
+    name: "당일치기 근교 여행",
+    icon: "map-pin",
+    color: "#4A90E2",
+    contentTypeIds: [12, 14],
+    areaCode: [1, 31, 2], // 서울, 경기, 인천
+    cat3Codes: ["A01010100", "A02010100", "A02010200"],
   },
 ];
 

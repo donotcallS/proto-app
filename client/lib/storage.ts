@@ -204,7 +204,7 @@ export const initializeSampleData = async () => {
       departure: "서울 은평구",
       destination: "부산 해운대",
       departureDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-      returnDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),
+      //returnDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),
       pricePerPerson: 55000,
       minPassengers: 10,
       maxPassengers: 25,

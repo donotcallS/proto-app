@@ -4,12 +4,17 @@ import destinationsRouter from "./routes/destinations";
 import usersRouter from "./routes/users";
 import tripsRouter from "./routes/trips";
 import bookingsRouter from "./routes/bookings";
+import { seedTripsFromRecommended } from "./services/tripSeeder";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.use("/api/destinations", destinationsRouter);
   app.use("/api/users", usersRouter);
   app.use("/api/trips", tripsRouter);
   app.use("/api/bookings", bookingsRouter);
+
+  seedTripsFromRecommended().catch(err =>
+    console.error("운행 시드 실패:", err)
+  );
 
   const httpServer = createServer(app);
 

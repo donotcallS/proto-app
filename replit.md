@@ -99,6 +99,32 @@ CREATE TABLE bookings (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(trip_id, user_id)
 );
+
+-- TourAPI 캐시 테이블
+CREATE TABLE cached_destinations (
+  id VARCHAR(100) PRIMARY KEY,
+  theme_id VARCHAR(50) NOT NULL,
+  content_id VARCHAR(50) NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  thumbnail TEXT,
+  description TEXT,
+  area VARCHAR(100),
+  start_date VARCHAR(20),
+  end_date VARCHAR(20),
+  raw_data JSONB,
+  cached_at TIMESTAMP DEFAULT NOW(),
+  expires_at TIMESTAMP NOT NULL
+);
+
+CREATE TABLE cached_themes (
+  theme_id VARCHAR(50) PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  icon VARCHAR(50) NOT NULL,
+  color VARCHAR(20) NOT NULL,
+  total_count INTEGER DEFAULT 0,
+  cached_at TIMESTAMP DEFAULT NOW(),
+  expires_at TIMESTAMP NOT NULL
+);
 ```
 
 ## API Endpoints
@@ -111,18 +137,33 @@ CREATE TABLE bookings (
 - `GET /api/bookings/user/:userId` - 사용자 예약 목록
 - `POST /api/bookings` - 예약 생성
 - `PATCH /api/bookings/:id/cancel` - 예약 취소
+- `GET /api/destinations/themes` - 테마별 여행지 + 추천 코스 조회
+- `GET /api/destinations/recommended` - 추천 코스 조회
+- `GET /api/destinations/themes/:themeId` - 테마별 상세 조회
+- `GET /api/destinations/:contentId` - 여행지 상세 조회
+
+## TourAPI DB 캐싱 전략
+- TourAPI 데이터는 최초 1회 호출 후 PostgreSQL에 캐싱
+- `cached_themes`: 테마 메타데이터 (TTL: 3시간)
+- `cached_destinations`: 여행지 데이터 (TTL: 테마별 3시간, 추천코스 6시간)
+- TTL 만료 시 자동으로 TourAPI 재호출 후 DB 갱신
+- 메모리 캐시 대신 DB 캐시 사용 (서버 재시작 시에도 유지)
 
 ## Recent Changes
+- 홈 화면 추천 코스 섹션 추가 (2026-02-28)
+  - TourAPI 추천 관광코스(contentTypeId=25) 데이터 상단 배치
+  - 테마별 여행 섹션은 아래로 이동
+- TourAPI DB 캐싱 적용 (2026-02-28)
+  - 메모리 캐시 → PostgreSQL DB 캐싱으로 전환
+  - cached_destinations, cached_themes 테이블 추가
+- 운행 등록 버그 수정 (2026-02-28)
+  - departureDate 필드에 z.coerce.date() 적용
+  - ISO string → Date 자동 변환으로 400 에러 해결
 - 기사 모드 UI 개선 (2026-02-05)
   - "내 여행" → "내 운행" 탭/헤더 동적 변경
   - 필터 버튼 및 빈 상태 메시지도 모드에 따라 변경
 - 검색 화면 DB 연동 (2026-02-05)
   - SearchScreen에서 tripApi.getAll()로 운행 목록 조회
 - 클라이언트-서버 API 연동 완료 (2026-02-05)
-  - client/lib/api.ts 생성 (userApi, tripApi, bookingApi)
-  - UserContext API 연동 (AsyncStorage는 세션 캐시용)
-  - CreateTripScreen, MyTripsScreen, TripBookingScreen API 연동
 - PostgreSQL 데이터베이스 적용 (2026-02-05)
-- API 라우트 구현 (users, trips, bookings)
-- 검색 화면 예약 페이지 연결 (2026-02-05)
 - Initial MVP 구현 (2026-01-21)

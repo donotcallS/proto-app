@@ -6,13 +6,20 @@ import {
   extractArea,
   formatDate,
 } from "../utils/themeClassifier";
-import { cache, CACHE_TTL } from "../cache/memoryCache";
 import { SAMPLE_DESTINATIONS, SAMPLE_DESTINATION_DETAILS } from "../data/sampleDestinations";
+import { db } from "../db";
+import { cachedDestinations, cachedThemes } from "@shared/schema";
+import { eq, and, gt } from "drizzle-orm";
 
 const BASE_URL = "https://apis.data.go.kr/B551011/KorService2";
 const DEFAULT_IMAGE = "https://via.placeholder.com/400x300?text=No+Image";
 
-// API 오류 시 샘플 데이터 사용 여부
+const CACHE_TTL = {
+  THEMES_LIST: 6 * 60 * 60 * 1000,
+  THEME_DETAIL: 3 * 60 * 60 * 1000,
+  DESTINATION: 24 * 60 * 60 * 1000,
+};
+
 let usesFallback = false;
 
 interface TourApiResponse {
@@ -60,7 +67,6 @@ async function fetchFromTourApi(
     throw new Error("TOUR_API_KEY 환경변수가 설정되지 않았습니다.");
   }
 
-  // 다른 파라미터들만 URLSearchParams로 처리
   const queryParams = new URLSearchParams({
     MobileOS: "ETC",
     MobileApp: "SopoongBus",
@@ -70,14 +76,13 @@ async function fetchFromTourApi(
     ),
   });
 
-  // 공공데이터포털 API 키가 이미 인코딩된 상태이므로 추가 인코딩하지 않음
   const url = `${BASE_URL}/${endpoint}?serviceKey=${apiKey}&${queryParams}`;
 
   try {
     console.log(`TourAPI 요청 URL: ${url.substring(0, 150)}...`);
     const response = await fetch(url);
     const responseText = await response.text();
-    
+
     if (!response.ok) {
       console.error(`TourAPI 응답 오류 (${response.status}):`, responseText.substring(0, 500));
       throw new Error(`TourAPI 응답 오류: ${response.status}`);
@@ -90,12 +95,12 @@ async function fetchFromTourApi(
       console.error("JSON 파싱 오류:", responseText.substring(0, 500));
       throw new Error("TourAPI 응답 파싱 실패");
     }
-    
+
     if (!data?.response?.header) {
       console.error("TourAPI 응답 구조 오류:", responseText.substring(0, 500));
       throw new Error("TourAPI 응답 구조가 올바르지 않습니다");
     }
-    
+
     if (data.response.header.resultCode !== "0000") {
       throw new Error(`TourAPI 에러: ${data.response.header.resultMsg}`);
     }
@@ -143,25 +148,106 @@ function getSampleThemeData(theme: ThemeConfig): ThemeData {
   };
 }
 
+async function getThemeFromDb(themeId: string): Promise<ThemeData | null> {
+  try {
+    const now = new Date();
+    const [cachedTheme] = await db.select().from(cachedThemes)
+      .where(and(eq(cachedThemes.themeId, themeId), gt(cachedThemes.expiresAt, now)))
+      .limit(1);
+
+    if (!cachedTheme) return null;
+
+    const destinations = await db.select().from(cachedDestinations)
+      .where(and(eq(cachedDestinations.themeId, themeId), gt(cachedDestinations.expiresAt, now)));
+
+    return {
+      id: cachedTheme.themeId,
+      name: cachedTheme.name,
+      icon: cachedTheme.icon,
+      color: cachedTheme.color,
+      destinations: destinations.map(d => ({
+        contentId: d.contentId,
+        title: d.title,
+        thumbnail: d.thumbnail || DEFAULT_IMAGE,
+        description: d.description || "",
+        area: d.area || "",
+        startDate: d.startDate || undefined,
+        endDate: d.endDate || undefined,
+      })),
+      totalCount: cachedTheme.totalCount || 0,
+    };
+  } catch (error) {
+    console.error(`DB 캐시 조회 실패 (${themeId}):`, error);
+    return null;
+  }
+}
+
+async function saveThemeToDb(themeData: ThemeData, ttlMs: number): Promise<void> {
+  try {
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + ttlMs);
+
+    await db.insert(cachedThemes).values({
+      themeId: themeData.id,
+      name: themeData.name,
+      icon: themeData.icon,
+      color: themeData.color,
+      totalCount: themeData.totalCount,
+      cachedAt: now,
+      expiresAt,
+    }).onConflictDoUpdate({
+      target: cachedThemes.themeId,
+      set: {
+        name: themeData.name,
+        icon: themeData.icon,
+        color: themeData.color,
+        totalCount: themeData.totalCount,
+        cachedAt: now,
+        expiresAt,
+      },
+    });
+
+    await db.delete(cachedDestinations).where(eq(cachedDestinations.themeId, themeData.id));
+
+    if (themeData.destinations.length > 0) {
+      await db.insert(cachedDestinations).values(
+        themeData.destinations.map(d => ({
+          id: `${themeData.id}:${d.contentId}`,
+          themeId: themeData.id,
+          contentId: d.contentId,
+          title: d.title,
+          thumbnail: d.thumbnail,
+          description: d.description,
+          area: d.area,
+          startDate: d.startDate || null,
+          endDate: d.endDate || null,
+          cachedAt: now,
+          expiresAt,
+        }))
+      );
+    }
+  } catch (error) {
+    console.error(`DB 캐시 저장 실패 (${themeData.id}):`, error);
+  }
+}
+
 async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
-  const cacheKey = `theme:${theme.id}`;
-  const cached = cache.get<ThemeData>(cacheKey);
-  if (cached) {
-    console.log(`캐시 HIT: ${cacheKey}`);
-    return cached;
+  const dbCached = await getThemeFromDb(theme.id);
+  if (dbCached) {
+    console.log(`DB 캐시 HIT: ${theme.id}`);
+    return dbCached;
   }
 
-  console.log(`캐시 MISS: ${cacheKey}, TourAPI 호출 중...`);
+  console.log(`DB 캐시 MISS: ${theme.id}, TourAPI 호출 중...`);
 
   let items: any[] = [];
   let totalCount = 0;
 
   try {
     if (theme.id === "festival") {
-      // 축제: searchFestival2 사용
       const today = new Date();
       const eventStartDate = today.toISOString().slice(0, 10).replace(/-/g, "");
-      
+
       const result = await fetchFromTourApi("searchFestival2", {
         numOfRows: 10,
         pageNo: 1,
@@ -171,11 +257,10 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
       items = result.items;
       totalCount = result.totalCount;
     } else if (theme.keywords && theme.keywords.length > 0) {
-      // 키워드가 있는 테마: 키워드별로 검색하여 다양한 결과 확보
       const contentTypeId = theme.contentTypeIds[0];
       const allItems: any[] = [];
       const seenIds = new Set<string>();
-      
+
       for (const keyword of theme.keywords.slice(0, 3)) {
         try {
           const keywordResult = await fetchFromTourApi("searchKeyword2", {
@@ -184,7 +269,7 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
             keyword,
             contentTypeId,
           });
-          
+
           for (const item of keywordResult.items) {
             if (!seenIds.has(item.contentid)) {
               seenIds.add(item.contentid);
@@ -196,10 +281,9 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
           console.log(`키워드 '${keyword}' 검색 실패:`, err);
         }
       }
-      
+
       items = allItems.slice(0, 10);
     } else {
-      // 키워드 없는 테마: 지역기반 검색
       const contentTypeId = theme.contentTypeIds[0];
       const params: Record<string, string | number> = {
         numOfRows: 10,
@@ -231,44 +315,71 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
       totalCount,
     };
 
-    cache.set(cacheKey, themeData, CACHE_TTL.THEME_DETAIL);
+    await saveThemeToDb(themeData, CACHE_TTL.THEME_DETAIL);
     usesFallback = false;
     return themeData;
   } catch (error) {
     console.error(`테마 ${theme.id} 데이터 조회 실패, 샘플 데이터 사용:`, error);
     usesFallback = true;
     const fallbackData = getSampleThemeData(theme);
-    cache.set(cacheKey, fallbackData, CACHE_TTL.THEME_DETAIL / 6); // 짧은 TTL로 API 복구 시 재시도
+    await saveThemeToDb(fallbackData, CACHE_TTL.THEME_DETAIL / 6);
     return fallbackData;
+  }
+}
+
+async function fetchRecommendedCourses(): Promise<DestinationItem[]> {
+  const themeId = "recommended";
+  const dbCached = await getThemeFromDb(themeId);
+  if (dbCached && dbCached.destinations.length > 0) {
+    console.log("DB 캐시 HIT: 추천 코스");
+    return dbCached.destinations;
+  }
+
+  console.log("DB 캐시 MISS: 추천 코스, TourAPI 호출 중...");
+
+  try {
+    const result = await fetchFromTourApi("areaBasedList2", {
+      numOfRows: 10,
+      pageNo: 1,
+      contentTypeId: 25,
+      arrange: "P",
+    });
+
+    const destinations = result.items.map((item: any) =>
+      transformToDestination(item)
+    );
+
+    const themeData: ThemeData = {
+      id: themeId,
+      name: "추천 코스",
+      icon: "compass",
+      color: "#4A90E2",
+      destinations,
+      totalCount: result.totalCount,
+    };
+
+    await saveThemeToDb(themeData, CACHE_TTL.THEMES_LIST);
+    return destinations;
+  } catch (error) {
+    console.error("추천 코스 조회 실패:", error);
+    return [];
   }
 }
 
 export async function getAllThemes(): Promise<{
   themes: ThemeData[];
   featured: DestinationItem[];
+  recommended: DestinationItem[];
   cachedAt: string;
   expiresAt: string;
   isFallback: boolean;
 }> {
-  const cacheKey = "themes:all";
-  const cached = cache.get<{
-    themes: ThemeData[];
-    featured: DestinationItem[];
-    cachedAt: string;
-    expiresAt: string;
-    isFallback: boolean;
-  }>(cacheKey);
-
-  if (cached) {
-    console.log("전체 테마 캐시 HIT");
-    return cached;
-  }
-
-  console.log("전체 테마 캐시 MISS, TourAPI 호출 중...");
-
   usesFallback = false;
-  const themePromises = THEMES.map((theme) => fetchThemeDestinations(theme));
-  const themes = await Promise.all(themePromises);
+
+  const [themes, recommended] = await Promise.all([
+    Promise.all(THEMES.map((theme) => fetchThemeDestinations(theme))),
+    fetchRecommendedCourses(),
+  ]);
 
   const allDestinations = themes.flatMap((t) =>
     t.destinations.map((d) => ({ ...d, themeId: t.id }))
@@ -280,16 +391,18 @@ export async function getAllThemes(): Promise<{
   const ttl = usesFallback ? CACHE_TTL.THEMES_LIST / 6 : CACHE_TTL.THEMES_LIST;
   const expiresAt = new Date(now.getTime() + ttl);
 
-  const result = {
+  return {
     themes,
     featured,
+    recommended,
     cachedAt: now.toISOString(),
     expiresAt: expiresAt.toISOString(),
     isFallback: usesFallback,
   };
+}
 
-  cache.set(cacheKey, result, ttl);
-  return result;
+export async function getRecommendedCourses(): Promise<DestinationItem[]> {
+  return fetchRecommendedCourses();
 }
 
 export async function getThemeDestinations(themeId: string): Promise<ThemeData | null> {
@@ -300,18 +413,9 @@ export async function getThemeDestinations(themeId: string): Promise<ThemeData |
 }
 
 export async function getDestinationDetail(contentId: string): Promise<any | null> {
-  const cacheKey = `destination:${contentId}`;
-  const cached = cache.get<any>(cacheKey);
-  if (cached) return cached;
-
-  // 샘플 데이터인 경우 바로 반환
   if (contentId.startsWith("sample_")) {
     const sampleDetail = SAMPLE_DESTINATION_DETAILS[contentId];
-    if (sampleDetail) {
-      cache.set(cacheKey, sampleDetail, CACHE_TTL.DESTINATION);
-      return sampleDetail;
-    }
-    return null;
+    return sampleDetail || null;
   }
 
   try {
@@ -322,7 +426,7 @@ export async function getDestinationDetail(contentId: string): Promise<any | nul
     if (result.items.length === 0) return null;
 
     const item = result.items[0];
-    const detail = {
+    return {
       contentId: item.contentid,
       title: item.title,
       thumbnail: item.firstimage || item.firstimage2 || DEFAULT_IMAGE,
@@ -335,9 +439,6 @@ export async function getDestinationDetail(contentId: string): Promise<any | nul
       phone: item.tel || "",
       homepage: item.homepage || "",
     };
-
-    cache.set(cacheKey, detail, CACHE_TTL.DESTINATION);
-    return detail;
   } catch (error) {
     console.error(`여행지 상세 조회 실패 (${contentId}):`, error);
     return null;

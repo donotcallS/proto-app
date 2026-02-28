@@ -3,8 +3,8 @@ import {
   getAllThemes,
   getThemeDestinations,
   getDestinationDetail,
+  getRecommendedCourses,
 } from "../services/tourApiService";
-import { cache } from "../cache/memoryCache";
 
 const router = Router();
 
@@ -20,6 +20,22 @@ router.get("/themes", async (req: Request, res: Response) => {
     res.status(500).json({
       success: false,
       error: "여행지 정보를 불러오는데 실패했습니다.",
+    });
+  }
+});
+
+router.get("/recommended", async (req: Request, res: Response) => {
+  try {
+    const data = await getRecommendedCourses();
+    res.json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    console.error("추천 코스 조회 실패:", error);
+    res.status(500).json({
+      success: false,
+      error: "추천 코스를 불러오는데 실패했습니다.",
     });
   }
 });
@@ -72,22 +88,6 @@ router.get("/:contentId", async (req: Request, res: Response) => {
       error: "여행지 정보를 불러오는데 실패했습니다.",
     });
   }
-});
-
-router.get("/cache/stats", (req: Request, res: Response) => {
-  const stats = cache.getStats();
-  res.json({
-    success: true,
-    data: stats,
-  });
-});
-
-router.post("/cache/clear", (req: Request, res: Response) => {
-  cache.clear();
-  res.json({
-    success: true,
-    message: "캐시가 초기화되었습니다.",
-  });
 });
 
 export default router;

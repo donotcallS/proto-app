@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, unique, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -49,6 +49,31 @@ export const bookings = pgTable("bookings", {
   uniqueTripUser: unique().on(table.tripId, table.userId),
 }));
 
+export const cachedDestinations = pgTable("cached_destinations", {
+  id: varchar("id", { length: 100 }).primaryKey(),
+  themeId: varchar("theme_id", { length: 50 }).notNull(),
+  contentId: varchar("content_id", { length: 50 }).notNull(),
+  title: varchar("title", { length: 200 }).notNull(),
+  thumbnail: text("thumbnail"),
+  description: text("description"),
+  area: varchar("area", { length: 100 }),
+  startDate: varchar("start_date", { length: 20 }),
+  endDate: varchar("end_date", { length: 20 }),
+  rawData: jsonb("raw_data"),
+  cachedAt: timestamp("cached_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
+export const cachedThemes = pgTable("cached_themes", {
+  themeId: varchar("theme_id", { length: 50 }).primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  icon: varchar("icon", { length: 50 }).notNull(),
+  color: varchar("color", { length: 20 }).notNull(),
+  totalCount: integer("total_count").default(0),
+  cachedAt: timestamp("cached_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   name: true,
@@ -56,7 +81,9 @@ export const insertUserSchema = createInsertSchema(users).pick({
   isDriver: true,
 });
 
-export const insertTripSchema = createInsertSchema(trips).omit({
+export const insertTripSchema = createInsertSchema(trips, {
+  departureDate: z.coerce.date(),
+}).omit({
   id: true,
   createdAt: true,
   currentPassengers: true,
@@ -75,3 +102,5 @@ export type InsertTrip = z.infer<typeof insertTripSchema>;
 export type Trip = typeof trips.$inferSelect;
 export type InsertBooking = z.infer<typeof insertBookingSchema>;
 export type Booking = typeof bookings.$inferSelect;
+export type CachedDestination = typeof cachedDestinations.$inferSelect;
+export type CachedTheme = typeof cachedThemes.$inferSelect;

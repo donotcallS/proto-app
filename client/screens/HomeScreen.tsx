@@ -27,12 +27,13 @@ import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
-import { Spacing, BorderRadius, Colors } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const DESTINATION_WIDTH = (SCREEN_WIDTH - Spacing.lg * 3) / 2;
+const RECOMMENDED_CARD_WIDTH = SCREEN_WIDTH * 0.7;
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -60,8 +61,76 @@ interface ThemesResponse {
   data: {
     themes: ThemeData[];
     featured: DestinationData[];
+    recommended: DestinationData[];
     isFallback: boolean;
   };
+}
+
+function RecommendedCard({
+  destination,
+  index,
+  onPress,
+}: {
+  destination: DestinationData;
+  index: number;
+  onPress: () => void;
+}) {
+  const { theme } = useTheme();
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <Animated.View
+      entering={FadeInRight.delay(index * 100).springify()}
+      style={styles.recommendedWrapper}
+    >
+      <AnimatedPressable
+        onPress={onPress}
+        onPressIn={() => {
+          scale.value = withSpring(0.97, { damping: 15 });
+        }}
+        onPressOut={() => {
+          scale.value = withSpring(1, { damping: 15 });
+        }}
+        style={animatedStyle}
+        testID={`card-recommended-${destination.contentId}`}
+      >
+        <View style={[styles.recommendedCard, { backgroundColor: theme.backgroundDefault }]}>
+          <Image
+            source={{ uri: destination.thumbnail }}
+            style={styles.recommendedImage}
+            resizeMode="cover"
+          />
+          <View style={styles.recommendedInfo}>
+            <ThemedText type="h4" numberOfLines={2}>
+              {destination.title}
+            </ThemedText>
+            <View style={styles.recommendedMeta}>
+              <Feather name="map-pin" size={12} color={theme.textSecondary} />
+              <ThemedText
+                type="small"
+                style={{ color: theme.textSecondary, marginLeft: 4 }}
+              >
+                {destination.area}
+              </ThemedText>
+            </View>
+            {destination.description ? (
+              <ThemedText
+                type="small"
+                style={{ color: theme.textSecondary, marginTop: 4 }}
+                numberOfLines={2}
+              >
+                {destination.description}
+              </ThemedText>
+            ) : null}
+          </View>
+        </View>
+      </AnimatedPressable>
+    </Animated.View>
+  );
 }
 
 function ThemeItem({
@@ -197,6 +266,7 @@ export default function HomeScreen() {
   });
 
   const themes = data?.data?.themes || [];
+  const recommended = data?.data?.recommended || [];
   const selectedTheme = themes.find((t) => t.id === selectedThemeId) || themes[0];
   const destinations = selectedTheme?.destinations || [];
 
@@ -236,7 +306,36 @@ export default function HomeScreen() {
 
     return (
       <View style={styles.content}>
-        <View style={styles.sectionHeader}>
+        {recommended.length > 0 ? (
+          <>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleRow}>
+                <Feather name="compass" size={20} color={theme.primary} />
+                <ThemedText type="h3" style={{ marginLeft: Spacing.xs }}>
+                  추천 코스
+                </ThemedText>
+              </View>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recommendedList}
+              decelerationRate="fast"
+              snapToInterval={RECOMMENDED_CARD_WIDTH + Spacing.md}
+            >
+              {recommended.map((item, index) => (
+                <RecommendedCard
+                  key={item.contentId}
+                  destination={item}
+                  index={index}
+                  onPress={() => handleDestinationPress(item)}
+                />
+              ))}
+            </ScrollView>
+          </>
+        ) : null}
+
+        <View style={[styles.sectionHeader, { marginTop: Spacing.xl }]}>
           <ThemedText type="h3">테마별 여행</ThemedText>
           {data?.data?.isFallback ? (
             <View style={[styles.fallbackBadge, { backgroundColor: theme.warning + "20" }]}>
@@ -350,6 +449,10 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     marginTop: Spacing.lg,
   },
+  sectionTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
   fallbackBadge: {
     paddingHorizontal: Spacing.sm,
     paddingVertical: 2,
@@ -358,6 +461,30 @@ const styles = StyleSheet.create({
   seeAllButton: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  recommendedList: {
+    paddingRight: Spacing.lg,
+    gap: Spacing.md,
+  },
+  recommendedWrapper: {
+    width: RECOMMENDED_CARD_WIDTH,
+  },
+  recommendedCard: {
+    borderRadius: BorderRadius.lg,
+    overflow: "hidden",
+  },
+  recommendedImage: {
+    width: "100%",
+    height: RECOMMENDED_CARD_WIDTH * 0.55,
+    backgroundColor: "#E0E0E0",
+  },
+  recommendedInfo: {
+    padding: Spacing.md,
+  },
+  recommendedMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 4,
   },
   themeList: {
     paddingRight: Spacing.lg,

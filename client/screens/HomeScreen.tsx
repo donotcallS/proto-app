@@ -109,10 +109,9 @@ function RecommendedCard({
               {destination.title}
             </ThemedText>
             <View style={styles.recommendedMeta}>
-              <Feather name="map-pin" size={12} color={theme.textSecondary} />
               <ThemedText
                 type="small"
-                style={{ color: theme.textSecondary, marginLeft: 4 }}
+                style={{ color: theme.textSecondary }}
               >
                 {destination.area}
               </ThemedText>

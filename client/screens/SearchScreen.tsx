@@ -27,7 +27,7 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
-import { RootStackParamList, TripData } from "@/navigation/RootStackNavigator";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { Trip } from "@/types";
 import { tripApi } from "@/lib/api";
 
@@ -244,21 +244,7 @@ export default function SearchScreen() {
 
   const handleTripPress = (trip: Trip) => {
     Haptics.selectionAsync();
-    const tripData: TripData = {
-      id: trip.id,
-      departure: trip.departure,
-      destination: trip.destination,
-      thumbnail: trip.thumbnail || "",
-      driverName: trip.driverName,
-      departureDate: trip.departureDate,
-      currentPassengers: trip.currentPassengers,
-      minPassengers: trip.minPassengers,
-      maxPassengers: trip.maxPassengers,
-      pricePerPerson: trip.pricePerPerson,
-      status: trip.status,
-      contentId: trip.destinationContentId || "",
-    };
-    navigation.navigate("TripBooking", { trip: tripData });
+    navigation.navigate("TripDetail", { tripId: trip.id });
   };
 
   const renderListHeader = useCallback(() => (

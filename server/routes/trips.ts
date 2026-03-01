@@ -14,6 +14,20 @@ router.get("/", async (req, res) => {
   }
 });
 
+router.get("/by-content/:contentId", async (req, res) => {
+  try {
+    const trip = await storage.getTripByContentId(req.params.contentId);
+    if (!trip) {
+      return res.status(404).json({ success: false, error: "Trip not found" });
+    }
+    const stops = await storage.getStopsByTrip(trip.id);
+    res.json({ success: true, data: { ...trip, stops } });
+  } catch (error) {
+    console.error("Failed to get trip by contentId:", error);
+    res.status(500).json({ success: false, error: "Failed to get trip" });
+  }
+});
+
 router.get("/:id", async (req, res) => {
   try {
     const trip = await storage.getTripById(req.params.id);

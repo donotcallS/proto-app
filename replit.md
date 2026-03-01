@@ -157,6 +157,7 @@ CREATE TABLE cached_course_details (
 - `GET /api/trips` - 운행 목록 조회
 - `POST /api/trips` - 운행 등록
 - `GET /api/trips/:id` - 운행 상세 조회
+- `GET /api/trips/by-content/:contentId` - contentId로 운행 조회 (stops 포함)
 - `GET /api/bookings/user/:userId` - 사용자 예약 목록
 - `POST /api/bookings` - 예약 생성
 - `PATCH /api/bookings/:id/cancel` - 예약 취소

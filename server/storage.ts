@@ -22,6 +22,7 @@ export interface IStorage {
   
   getAllTrips(): Promise<Trip[]>;
   getTripById(id: string): Promise<Trip | undefined>;
+  getTripByContentId(contentId: string): Promise<Trip | undefined>;
   getTripsByDriver(driverId: string): Promise<Trip[]>;
   createTrip(trip: InsertTrip): Promise<Trip>;
   updateTripPassengers(id: string, change: number): Promise<Trip | undefined>;
@@ -68,6 +69,11 @@ export class DatabaseStorage implements IStorage {
 
   async getTripById(id: string): Promise<Trip | undefined> {
     const [trip] = await db.select().from(trips).where(eq(trips.id, id)).limit(1);
+    return trip;
+  }
+
+  async getTripByContentId(contentId: string): Promise<Trip | undefined> {
+    const [trip] = await db.select().from(trips).where(eq(trips.destinationContentId, contentId)).limit(1);
     return trip;
   }
 

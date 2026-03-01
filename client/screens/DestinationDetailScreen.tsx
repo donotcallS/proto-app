@@ -11,14 +11,17 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { useRoute, RouteProp } from "@react-navigation/native";
+import { useRoute, useNavigation, RouteProp } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { ko } from "date-fns/locale";
 
 import { ThemedText } from "@/components/ThemedText";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { Trip, TripStop } from "@/types";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -89,13 +92,19 @@ export default function DestinationDetailScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const route = useRoute<RouteProp<RootStackParamList, "DestinationDetail">>();
+  const navigation = useNavigation();
   const { contentId } = route.params;
 
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: DestinationDetail }>({
     queryKey: ["/api/destinations", contentId],
   });
 
+  const { data: tripData } = useQuery<{ success: boolean; data: Trip }>({
+    queryKey: ["/api/trips/by-content", contentId],
+  });
+
   const destination = data?.data;
+  const matchingTrip = tripData?.data;
 
   const handleCall = () => {
     if (destination?.phone) {
@@ -192,6 +201,73 @@ export default function DestinationDetailScreen() {
             </ThemedText>
             <SubCourseTimeline subCourses={destination.subCourses!} theme={theme} />
           </View>
+        ) : null}
+
+        {matchingTrip ? (
+          <Pressable
+            style={[styles.tripCard, { backgroundColor: theme.backgroundDefault }]}
+            onPress={() => navigation.navigate("TripDetail" as any, { tripId: matchingTrip.id })}
+          >
+            <View style={styles.tripCardHeader}>
+              <View style={{ flex: 1 }}>
+                <ThemedText type="h4">이 코스로 떠나는 운행</ThemedText>
+                <View style={styles.tripRouteRow}>
+                  <Feather name="map-pin" size={14} color={theme.primary} />
+                  <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: Spacing.xs }}>
+                    {matchingTrip.departure} → {matchingTrip.destination}
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={[styles.tripPriceBadge, { backgroundColor: theme.primary }]}>
+                <ThemedText style={styles.tripPriceText}>
+                  {matchingTrip.pricePerPerson.toLocaleString()}원
+                </ThemedText>
+              </View>
+            </View>
+
+            <View style={styles.tripInfoRow}>
+              <View style={styles.tripInfoItem}>
+                <Feather name="users" size={14} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: 4 }}>
+                  {matchingTrip.currentPassengers}/{matchingTrip.maxPassengers}명
+                </ThemedText>
+              </View>
+              <View style={styles.tripInfoItem}>
+                <Feather name="user-check" size={14} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: 4 }}>
+                  최소 {matchingTrip.minPassengers}명
+                </ThemedText>
+              </View>
+            </View>
+
+            {matchingTrip.stops && matchingTrip.stops.length > 0 ? (
+              <View style={styles.tripStopsPreview}>
+                <View style={styles.tripStopsHeader}>
+                  <Feather name="navigation" size={14} color={theme.primary} />
+                  <ThemedText type="small" style={{ color: theme.primary, marginLeft: 4, fontWeight: "600" }}>
+                    경유지 {matchingTrip.stops.length}곳
+                  </ThemedText>
+                </View>
+                <View style={styles.tripStopsList}>
+                  {matchingTrip.stops.map((stop, index) => (
+                    <View key={stop.id || index} style={styles.tripStopChip}>
+                      <View style={[styles.tripStopDot, { backgroundColor: theme.primary }]}>
+                        <ThemedText style={styles.tripStopDotText}>{stop.stopOrder + 1}</ThemedText>
+                      </View>
+                      <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
+                        {stop.name}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            <View style={[styles.bookButton, { backgroundColor: theme.primary }]}>
+              <ThemedText style={styles.bookButtonText}>예약하기</ThemedText>
+              <Feather name="chevron-right" size={18} color="#FFFFFF" />
+            </View>
+          </Pressable>
         ) : null}
 
         <View style={styles.actionButtons}>
@@ -321,5 +397,81 @@ const styles = StyleSheet.create({
     height: 160,
     borderRadius: BorderRadius.sm,
     backgroundColor: "#E0E0E0",
+  },
+  tripCard: {
+    marginTop: Spacing.xl,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+  },
+  tripCardHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    marginBottom: Spacing.md,
+  },
+  tripRouteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.xs,
+  },
+  tripPriceBadge: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.md,
+  },
+  tripPriceText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  tripInfoRow: {
+    flexDirection: "row",
+    gap: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  tripInfoItem: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  tripStopsPreview: {
+    marginBottom: Spacing.md,
+  },
+  tripStopsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.sm,
+  },
+  tripStopsList: {
+    gap: Spacing.xs,
+  },
+  tripStopChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  tripStopDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tripStopDotText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  bookButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+  },
+  bookButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 16,
   },
 });

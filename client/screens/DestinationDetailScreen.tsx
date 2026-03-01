@@ -20,6 +20,7 @@ import { ko } from "date-fns/locale";
 import { ThemedText } from "@/components/ThemedText";
 import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
+import { useUser } from "@/context/UserContext";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { Trip, TripStop } from "@/types";
 
@@ -91,6 +92,7 @@ export default function DestinationDetailScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
+  const { user } = useUser();
   const route = useRoute<RouteProp<RootStackParamList, "DestinationDetail">>();
   const navigation = useNavigation();
   const { contentId } = route.params;
@@ -203,7 +205,61 @@ export default function DestinationDetailScreen() {
           </View>
         ) : null}
 
-        {matchingTrip ? (
+        {user?.isDriver ? (
+          <Pressable
+            style={[styles.tripCard, { backgroundColor: theme.backgroundDefault }]}
+            onPress={() => {
+              const stops = destination.subCourses?.map((c) => ({ name: c.subname })) ?? [];
+              (navigation as any).navigate("CreateTripFromDestination", {
+                destination: destination.title,
+                destinationContentId: destination.contentId,
+                thumbnail: destination.thumbnail,
+                description: destination.description,
+                stops,
+              });
+            }}
+          >
+            <View style={styles.tripCardHeader}>
+              <View style={{ flex: 1 }}>
+                <ThemedText type="h4">이 코스로 운행 등록하기</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
+                  도착지, 경유지, 설명이 자동으로 입력됩니다
+                </ThemedText>
+              </View>
+              <View style={[styles.tripPriceBadge, { backgroundColor: theme.primary }]}>
+                <Feather name="plus" size={18} color="#FFFFFF" />
+              </View>
+            </View>
+
+            {destination.subCourses && destination.subCourses.length > 0 ? (
+              <View style={styles.tripStopsPreview}>
+                <View style={styles.tripStopsHeader}>
+                  <Feather name="navigation" size={14} color={theme.primary} />
+                  <ThemedText type="small" style={{ color: theme.primary, marginLeft: 4, fontWeight: "600" }}>
+                    경유지 {destination.subCourses.length}곳 자동 입력
+                  </ThemedText>
+                </View>
+                <View style={styles.tripStopsList}>
+                  {destination.subCourses.map((course, index) => (
+                    <View key={course.subnum} style={styles.tripStopChip}>
+                      <View style={[styles.tripStopDot, { backgroundColor: theme.primary }]}>
+                        <ThemedText style={styles.tripStopDotText}>{course.subnum}</ThemedText>
+                      </View>
+                      <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
+                        {course.subname}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            <View style={[styles.bookButton, { backgroundColor: theme.primary }]}>
+              <ThemedText style={styles.bookButtonText}>운행 등록하기</ThemedText>
+              <Feather name="chevron-right" size={18} color="#FFFFFF" />
+            </View>
+          </Pressable>
+        ) : matchingTrip ? (
           <Pressable
             style={[styles.tripCard, { backgroundColor: theme.backgroundDefault }]}
             onPress={() => navigation.navigate("TripDetail" as any, { tripId: matchingTrip.id })}

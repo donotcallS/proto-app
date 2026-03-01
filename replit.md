@@ -174,6 +174,12 @@ CREATE TABLE cached_course_details (
 - 메모리 캐시 대신 DB 캐시 사용 (서버 재시작 시에도 유지)
 
 ## Recent Changes
+- 기사 모드 추천코스 → 운행 등록 연동 (2026-03-01)
+  - RootStackParamList를 client/types/navigation.ts로 분리 (순환 의존성 해소)
+  - RootStackNavigator: CreateTripFromDestination 라우트 추가 (CreateTripScreen 재사용)
+  - CreateTripScreen: route params로 초기값(destination, stops, description, thumbnail) 수신 지원
+  - DestinationDetailScreen: 기사 모드일 때 "이 코스로 운행 등록하기" 카드 표시, 경유지 목록 미리보기 포함
+  - 여행자 모드: 기존 matchingTrip 예약 카드 유지
 - 운행 경유지(trip_stops) 기능 추가 (2026-03-01)
   - trip_stops 테이블 추가: 운행별 경유지를 DB에 직접 저장
   - tripSeeder: TourAPI 세부 코스를 trip_stops에 저장

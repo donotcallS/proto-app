@@ -6,11 +6,12 @@ import {
   Pressable,
   Platform,
   Alert,
+  Image,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
+import { RootStackParamList } from "@/types/navigation";
 import { Feather } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { format } from "date-fns";
@@ -36,24 +37,30 @@ const POPULAR_DESTINATIONS = [
   "안동 하회마을",
 ];
 
+type CreateTripFromDestinationRoute = RouteProp<RootStackParamList, "CreateTripFromDestination">;
+
 export default function CreateTripScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
-  const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { user } = useUser();
   const navigation = useNavigation();
 
+  const route = useRoute<CreateTripFromDestinationRoute>();
+  const prefill = (route.params as any) ?? {};
+
   const [departure, setDeparture] = useState("");
-  const [destination, setDestination] = useState("");
+  const [destination, setDestination] = useState(prefill.destination ?? "");
+  const [destinationContentId] = useState<string | undefined>(prefill.destinationContentId);
+  const [thumbnail] = useState<string | undefined>(prefill.thumbnail);
   const [departureDate, setDepartureDate] = useState(new Date());
   const [pricePerPerson, setPricePerPerson] = useState("");
   const [minPassengers, setMinPassengers] = useState("8");
   const [maxPassengers, setMaxPassengers] = useState("20");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(prefill.description ?? "");
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [stops, setStops] = useState<{ name: string }[]>([]);
+  const [stops, setStops] = useState<{ name: string }[]>(prefill.stops ?? []);
   const [newStopName, setNewStopName] = useState("");
 
   const addStop = () => {
@@ -86,6 +93,8 @@ export default function CreateTripScreen() {
         driverName: user.name,
         departure: departure.trim(),
         destination: destination.trim(),
+        destinationContentId: destinationContentId,
+        thumbnail: thumbnail,
         departureDate: departureDate.toISOString(),
         pricePerPerson: parseInt(pricePerPerson, 10),
         minPassengers: parseInt(minPassengers, 10) || 8,
@@ -127,11 +136,35 @@ export default function CreateTripScreen() {
       style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
       contentContainerStyle={{
         paddingTop: headerHeight + Spacing.lg,
-        paddingBottom: tabBarHeight + Spacing.xl,
+        paddingBottom: insets.bottom + 100,
         paddingHorizontal: Spacing.lg,
       }}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
     >
+      {thumbnail ? (
+        <View style={[styles.section, { marginBottom: Spacing.lg }]}>
+          <Image
+            source={{ uri: thumbnail }}
+            style={styles.thumbnailPreview}
+            resizeMode="cover"
+          />
+          <View
+            style={[
+              styles.thumbnailBadge,
+              { backgroundColor: theme.primary + "20" },
+            ]}
+          >
+            <Feather name="image" size={14} color={theme.primary} />
+            <ThemedText
+              type="small"
+              style={{ color: theme.primary, marginLeft: Spacing.xs }}
+            >
+              추천코스 썸네일 자동 적용
+            </ThemedText>
+          </View>
+        </View>
+      ) : null}
+
       <View style={styles.section}>
         <ThemedText type="h4" style={styles.label}>
           출발지
@@ -522,5 +555,19 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "700",
+  },
+  thumbnailPreview: {
+    width: "100%",
+    height: 180,
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.sm,
+  },
+  thumbnailBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
   },
 });

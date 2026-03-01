@@ -105,26 +105,18 @@ function RecommendedCard({
             resizeMode="cover"
           />
           <View style={styles.recommendedInfo}>
-            <ThemedText type="h4" numberOfLines={2}>
+            <ThemedText type="h4" numberOfLines={2} style={{ lineHeight: 20 }}>
               {destination.title}
             </ThemedText>
-            <View style={styles.recommendedMeta}>
+            <View style={styles.recommendedBottom}>
               <ThemedText
                 type="small"
                 style={{ color: theme.textSecondary }}
+                numberOfLines={1}
               >
                 {destination.area}
               </ThemedText>
             </View>
-            {destination.description ? (
-              <ThemedText
-                type="small"
-                style={{ color: theme.textSecondary, marginTop: 4 }}
-                numberOfLines={2}
-              >
-                {destination.description}
-              </ThemedText>
-            ) : null}
           </View>
         </View>
       </AnimatedPressable>
@@ -471,7 +463,7 @@ const styles = StyleSheet.create({
   recommendedCard: {
     borderRadius: BorderRadius.lg,
     overflow: "hidden",
-    height: RECOMMENDED_CARD_WIDTH * 0.55 + 90,
+    height: RECOMMENDED_CARD_WIDTH * 0.55 + 70,
   },
   recommendedImage: {
     width: "100%",
@@ -480,13 +472,11 @@ const styles = StyleSheet.create({
   },
   recommendedInfo: {
     padding: Spacing.md,
-    height: 90,
-    justifyContent: "center",
+    height: 70,
+    justifyContent: "space-between",
   },
-  recommendedMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 4,
+  recommendedBottom: {
+    marginTop: 6,
   },
   themeList: {
     paddingRight: Spacing.lg,

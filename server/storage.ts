@@ -4,12 +4,14 @@ import {
   users, 
   trips, 
   bookings,
+  tripStops,
   type User, 
   type InsertUser,
   type Trip,
   type InsertTrip,
   type Booking,
   type InsertBooking,
+  type TripStop,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -31,6 +33,9 @@ export interface IStorage {
   getBookingsByTrip(tripId: string): Promise<Booking[]>;
   createBooking(booking: InsertBooking): Promise<Booking>;
   cancelBooking(id: string): Promise<Booking | undefined>;
+  
+  getStopsByTrip(tripId: string): Promise<TripStop[]>;
+  createTripStops(tripId: string, stops: { stopOrder: number; name: string; description?: string; thumbnail?: string }[]): Promise<TripStop[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -133,6 +138,23 @@ export class DatabaseStorage implements IStorage {
       await this.updateTripPassengers(booking.tripId, -booking.seats);
     }
     return cancelled;
+  }
+  async getStopsByTrip(tripId: string): Promise<TripStop[]> {
+    return db.select().from(tripStops)
+      .where(eq(tripStops.tripId, tripId))
+      .orderBy(tripStops.stopOrder);
+  }
+
+  async createTripStops(tripId: string, stops: { stopOrder: number; name: string; description?: string; thumbnail?: string }[]): Promise<TripStop[]> {
+    if (stops.length === 0) return [];
+    const values = stops.map(s => ({
+      tripId,
+      stopOrder: s.stopOrder,
+      name: s.name,
+      description: s.description || null,
+      thumbnail: s.thumbnail || null,
+    }));
+    return db.insert(tripStops).values(values).returning();
   }
 }
 

@@ -86,6 +86,18 @@ export const cachedCourseDetails = pgTable("cached_course_details", {
   expiresAt: timestamp("expires_at").notNull(),
 });
 
+export const tripStops = pgTable("trip_stops", {
+  id: varchar("id", { length: 50 })
+    .primaryKey()
+    .default(sql`gen_random_uuid()::text`),
+  tripId: varchar("trip_id", { length: 50 }).notNull().references(() => trips.id, { onDelete: "cascade" }),
+  stopOrder: integer("stop_order").notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  thumbnail: text("thumbnail"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   name: true,
@@ -108,6 +120,11 @@ export const insertBookingSchema = createInsertSchema(bookings).omit({
   status: true,
 });
 
+export const insertTripStopSchema = createInsertSchema(tripStops).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertTrip = z.infer<typeof insertTripSchema>;
@@ -117,3 +134,5 @@ export type Booking = typeof bookings.$inferSelect;
 export type CachedDestination = typeof cachedDestinations.$inferSelect;
 export type CachedTheme = typeof cachedThemes.$inferSelect;
 export type CachedCourseDetail = typeof cachedCourseDetails.$inferSelect;
+export type TripStop = typeof tripStops.$inferSelect;
+export type InsertTripStop = z.infer<typeof insertTripStopSchema>;

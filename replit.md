@@ -87,6 +87,17 @@ CREATE TABLE trips (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 운행 경유지 테이블
+CREATE TABLE trip_stops (
+  id VARCHAR(50) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  trip_id VARCHAR(50) NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  stop_order INTEGER NOT NULL,
+  name VARCHAR(200) NOT NULL,
+  description TEXT,
+  thumbnail TEXT,
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
 -- 예약 테이블
 CREATE TABLE bookings (
   id VARCHAR(50) PRIMARY KEY,
@@ -162,6 +173,12 @@ CREATE TABLE cached_course_details (
 - 메모리 캐시 대신 DB 캐시 사용 (서버 재시작 시에도 유지)
 
 ## Recent Changes
+- 운행 경유지(trip_stops) 기능 추가 (2026-03-01)
+  - trip_stops 테이블 추가: 운행별 경유지를 DB에 직접 저장
+  - tripSeeder: TourAPI 세부 코스를 trip_stops에 저장
+  - TripDetailScreen: trip_stops 기반 세부 일정 타임라인 표시
+  - CreateTripScreen: 기사가 경유지 추가/삭제 가능
+  - POST /api/trips: stops 배열 지원
 - 세부 코스(subcourse) 기능 추가 (2026-03-01)
   - TourAPI detailInfo2 API로 추천 코스의 세부 일정 데이터 조회
   - cached_course_details 테이블 추가 (DB 캐싱, TTL: 24시간)

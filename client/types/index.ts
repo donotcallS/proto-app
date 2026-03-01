@@ -7,6 +7,15 @@ export interface User {
   createdAt: string;
 }
 
+export interface TripStop {
+  id: string;
+  tripId: string;
+  stopOrder: number;
+  name: string;
+  description?: string;
+  thumbnail?: string;
+}
+
 export interface Trip {
   id: string;
   driverId: string;
@@ -23,6 +32,7 @@ export interface Trip {
   description?: string;
   status: "recruiting" | "confirmed" | "cancelled" | "completed";
   createdAt: string;
+  stops?: TripStop[];
 }
 
 export interface Booking {
@@ -49,6 +59,7 @@ export interface CreateTripInput {
   minPassengers: number;
   maxPassengers: number;
   description?: string;
+  stops?: { stopOrder: number; name: string; description?: string; thumbnail?: string }[];
 }
 
 export interface CreateBookingInput {

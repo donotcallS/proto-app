@@ -1,6 +1,6 @@
 import { db } from "../db";
-import { users, trips } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { users, trips, tripStops } from "@shared/schema";
+import { eq } from "drizzle-orm";
 import { getRecommendedCourses, getCourseSubDetails } from "./tourApiService";
 
 const SYSTEM_DRIVER_ID = "sopoong-bus-system-driver";
@@ -63,14 +63,25 @@ async function ensureSystemDriver(): Promise<string> {
 
 export async function seedTripsFromRecommended(): Promise<void> {
   try {
-    const [existingTrips] = await db.select({ id: trips.id })
+    const existingTrips = await db.select({ id: trips.id })
       .from(trips)
-      .where(eq(trips.driverId, SYSTEM_DRIVER_ID))
-      .limit(1);
+      .where(eq(trips.driverId, SYSTEM_DRIVER_ID));
 
-    if (existingTrips) {
-      console.log("추천 코스 기반 운행이 이미 등록되어 있습니다.");
+    const hasStops = existingTrips.length > 0
+      ? await db.select({ id: tripStops.id })
+          .from(tripStops)
+          .where(eq(tripStops.tripId, existingTrips[0].id))
+          .limit(1)
+      : [];
+
+    if (existingTrips.length > 0 && hasStops.length > 0) {
+      console.log("추천 코스 기반 운행(경유지 포함)이 이미 등록되어 있습니다.");
       return;
+    }
+
+    if (existingTrips.length > 0 && hasStops.length === 0) {
+      console.log("기존 시드 운행에 경유지 없음, 재생성 중...");
+      await db.delete(trips).where(eq(trips.driverId, SYSTEM_DRIVER_ID));
     }
 
     const recommended = await getRecommendedCourses();
@@ -82,32 +93,43 @@ export async function seedTripsFromRecommended(): Promise<void> {
     const driverId = await ensureSystemDriver();
     const dates = getFutureDates(recommended.length);
 
-    const tripValues = recommended.map((course, index) => ({
-      driverId,
-      driverName: SYSTEM_DRIVER_NAME,
-      departure: getRandomDeparture(),
-      destination: course.title,
-      destinationContentId: course.contentId,
-      thumbnail: course.thumbnail,
-      departureDate: dates[index],
-      minPassengers: 4 + Math.floor(Math.random() * 4),
-      maxPassengers: 15 + Math.floor(Math.random() * 10),
-      pricePerPerson: getRandomPrice(),
-      description: course.description || `${course.title} 추천 관광 코스입니다. 편안하고 즐거운 여행을 함께해요!`,
-      status: "recruiting" as const,
-    }));
+    for (let index = 0; index < recommended.length; index++) {
+      const course = recommended[index];
 
-    await db.insert(trips).values(tripValues);
-    console.log(`추천 코스 기반 운행 ${tripValues.length}건 등록 완료`);
+      const [trip] = await db.insert(trips).values({
+        driverId,
+        driverName: SYSTEM_DRIVER_NAME,
+        departure: getRandomDeparture(),
+        destination: course.title,
+        destinationContentId: course.contentId,
+        thumbnail: course.thumbnail,
+        departureDate: dates[index],
+        minPassengers: 4 + Math.floor(Math.random() * 4),
+        maxPassengers: 15 + Math.floor(Math.random() * 10),
+        pricePerPerson: getRandomPrice(),
+        description: course.description || `${course.title} 추천 관광 코스입니다. 편안하고 즐거운 여행을 함께해요!`,
+        status: "recruiting" as const,
+      }).returning();
 
-    for (const course of recommended) {
       try {
-        await getCourseSubDetails(course.contentId);
+        const subDetails = await getCourseSubDetails(course.contentId);
+        if (subDetails.length > 0) {
+          await db.insert(tripStops).values(
+            subDetails.map(sd => ({
+              tripId: trip.id,
+              stopOrder: sd.subnum,
+              name: sd.subname,
+              description: sd.subdetailoverview || null,
+              thumbnail: sd.subdetailimg || null,
+            }))
+          );
+        }
       } catch (err) {
-        console.log(`세부 코스 사전 캐싱 실패 (${course.contentId}):`, err);
+        console.log(`세부 코스 경유지 저장 실패 (${course.contentId}):`, err);
       }
     }
-    console.log("추천 코스 세부 일정 사전 캐싱 완료");
+
+    console.log(`추천 코스 기반 운행 ${recommended.length}건 등록 완료 (경유지 포함)`);
   } catch (error) {
     console.error("추천 코스 기반 운행 시드 실패:", error);
   }

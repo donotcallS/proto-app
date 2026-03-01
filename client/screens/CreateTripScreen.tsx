@@ -53,6 +53,21 @@ export default function CreateTripScreen() {
   const [description, setDescription] = useState("");
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [stops, setStops] = useState<{ name: string }[]>([]);
+  const [newStopName, setNewStopName] = useState("");
+
+  const addStop = () => {
+    if (newStopName.trim()) {
+      setStops([...stops, { name: newStopName.trim() }]);
+      setNewStopName("");
+      Haptics.selectionAsync();
+    }
+  };
+
+  const removeStop = (index: number) => {
+    setStops(stops.filter((_, i) => i !== index));
+    Haptics.selectionAsync();
+  };
 
   const handleSubmit = async () => {
     if (!user) return;
@@ -76,6 +91,7 @@ export default function CreateTripScreen() {
         minPassengers: parseInt(minPassengers, 10) || 8,
         maxPassengers: parseInt(maxPassengers, 10) || 20,
         description: description.trim() || undefined,
+        stops: stops.map((s, i) => ({ stopOrder: i + 1, name: s.name })),
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -87,6 +103,8 @@ export default function CreateTripScreen() {
       setMinPassengers("8");
       setMaxPassengers("20");
       setDescription("");
+      setStops([]);
+      setNewStopName("");
 
       navigation.goBack();
     } catch (error) {
@@ -180,6 +198,68 @@ export default function CreateTripScreen() {
               </ThemedText>
             </Pressable>
           ))}
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <ThemedText type="h4" style={styles.label}>
+          경유지 (선택)
+        </ThemedText>
+        {stops.length > 0 ? (
+          <View style={{ marginBottom: Spacing.sm }}>
+            {stops.map((stop, index) => (
+              <View
+                key={index}
+                style={[
+                  styles.stopItem,
+                  { backgroundColor: theme.backgroundDefault },
+                ]}
+              >
+                <View style={[styles.stopDot, { backgroundColor: theme.primary }]}>
+                  <ThemedText style={styles.stopDotText}>{index + 1}</ThemedText>
+                </View>
+                <ThemedText type="body" style={{ flex: 1 }}>
+                  {stop.name}
+                </ThemedText>
+                <Pressable onPress={() => removeStop(index)} hitSlop={8}>
+                  <Feather name="x" size={18} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <View style={styles.stopInputRow}>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                flex: 1,
+                backgroundColor: theme.backgroundDefault,
+                color: theme.text,
+                borderColor: theme.border,
+              },
+            ]}
+            placeholder="경유지 이름 입력"
+            placeholderTextColor={theme.textSecondary}
+            value={newStopName}
+            onChangeText={setNewStopName}
+            onSubmitEditing={addStop}
+            returnKeyType="done"
+          />
+          <Pressable
+            style={[
+              styles.addStopButton,
+              {
+                backgroundColor: newStopName.trim()
+                  ? theme.primary
+                  : theme.border,
+              },
+            ]}
+            onPress={addStop}
+            disabled={!newStopName.trim()}
+          >
+            <Feather name="plus" size={20} color="#FFFFFF" />
+          </Pressable>
         </View>
       </View>
 
@@ -310,8 +390,10 @@ export default function CreateTripScreen() {
         </ThemedText>
         <View style={styles.previewRow}>
           <ThemedText style={{ color: theme.textSecondary }}>노선</ThemedText>
-          <ThemedText type="body">
-            {departure || "출발지"} → {destination || "도착지"}
+          <ThemedText type="body" style={{ flex: 1, textAlign: "right" }} numberOfLines={2}>
+            {departure || "출발지"}
+            {stops.length > 0 ? ` → ${stops.map(s => s.name).join(" → ")}` : ""}
+            {` → ${destination || "도착지"}`}
           </ThemedText>
         </View>
         <View style={styles.previewRow}>
@@ -407,5 +489,38 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     marginBottom: Spacing["2xl"],
+  },
+  stopInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  addStopButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stopItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    marginBottom: Spacing.xs,
+    gap: Spacing.sm,
+  },
+  stopDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stopDotText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

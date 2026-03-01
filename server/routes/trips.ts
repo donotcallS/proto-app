@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { storage } from "../storage";
 import { insertTripSchema } from "@shared/schema";
-import { getCourseSubDetails } from "../services/tourApiService";
 
 const router = Router();
 
@@ -22,16 +21,8 @@ router.get("/:id", async (req, res) => {
       return res.status(404).json({ success: false, error: "Trip not found" });
     }
 
-    let subCourses: any[] = [];
-    if (trip.destinationContentId) {
-      try {
-        subCourses = await getCourseSubDetails(trip.destinationContentId);
-      } catch (err) {
-        console.error("세부 코스 조회 실패:", err);
-      }
-    }
-
-    res.json({ success: true, data: { ...trip, subCourses } });
+    const stops = await storage.getStopsByTrip(trip.id);
+    res.json({ success: true, data: { ...trip, stops } });
   } catch (error) {
     console.error("Failed to get trip:", error);
     res.status(500).json({ success: false, error: "Failed to get trip" });
@@ -50,7 +41,8 @@ router.get("/driver/:driverId", async (req, res) => {
 
 router.post("/", async (req, res) => {
   try {
-    const parsed = insertTripSchema.safeParse(req.body);
+    const { stops: stopsInput, ...tripData } = req.body;
+    const parsed = insertTripSchema.safeParse(tripData);
     if (!parsed.success) {
       return res.status(400).json({ 
         success: false, 
@@ -60,7 +52,18 @@ router.post("/", async (req, res) => {
     }
 
     const trip = await storage.createTrip(parsed.data);
-    res.status(201).json({ success: true, data: trip });
+
+    let stops: any[] = [];
+    if (Array.isArray(stopsInput) && stopsInput.length > 0) {
+      stops = await storage.createTripStops(trip.id, stopsInput.map((s: any, i: number) => ({
+        stopOrder: s.stopOrder ?? i + 1,
+        name: s.name,
+        description: s.description || undefined,
+        thumbnail: s.thumbnail || undefined,
+      })));
+    }
+
+    res.status(201).json({ success: true, data: { ...trip, stops } });
   } catch (error) {
     console.error("Failed to create trip:", error);
     res.status(500).json({ success: false, error: "Failed to create trip" });

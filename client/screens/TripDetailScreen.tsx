@@ -22,23 +22,11 @@ import { Button } from "@/components/Button";
 import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useUser } from "@/context/UserContext";
-import { Trip, Booking } from "@/types";
+import { Trip, Booking, TripStop } from "@/types";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { apiRequest } from "@/lib/query-client";
 
 type TripDetailRouteProp = RouteProp<RootStackParamList, "TripDetail">;
-
-interface SubCourse {
-  subnum: number;
-  subcontentId: string;
-  subname: string;
-  subdetailoverview: string;
-  subdetailimg: string;
-}
-
-interface TripWithSubCourses extends Trip {
-  subCourses?: SubCourse[];
-}
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -103,37 +91,37 @@ function SeatSelector({
   );
 }
 
-function SubCourseTimeline({ subCourses, theme }: { subCourses: SubCourse[]; theme: any }) {
+function StopsTimeline({ stops, theme }: { stops: TripStop[]; theme: any }) {
   return (
     <View style={styles.timelineContainer}>
-      {subCourses.map((course, index) => (
-        <View key={`${course.subnum}-${index}`} style={styles.timelineItem}>
+      {stops.map((stop, index) => (
+        <View key={stop.id || `${stop.stopOrder}-${index}`} style={styles.timelineItem}>
           <View style={styles.timelineLeft}>
             <View style={[styles.timelineDot, { backgroundColor: theme.primary }]}>
-              <ThemedText style={styles.timelineDotText}>{course.subnum}</ThemedText>
+              <ThemedText style={styles.timelineDotText}>{stop.stopOrder}</ThemedText>
             </View>
-            {index < subCourses.length - 1 ? (
+            {index < stops.length - 1 ? (
               <View style={[styles.timelineLine, { backgroundColor: theme.primary + "30" }]} />
             ) : null}
           </View>
           <View style={[styles.timelineContent, { backgroundColor: theme.backgroundRoot }]}>
             <ThemedText type="h4" style={{ marginBottom: Spacing.xs }}>
-              {course.subname}
+              {stop.name}
             </ThemedText>
-            {course.subdetailimg ? (
+            {stop.thumbnail ? (
               <Image
-                source={{ uri: course.subdetailimg }}
+                source={{ uri: stop.thumbnail }}
                 style={styles.subCourseImage}
                 resizeMode="cover"
               />
             ) : null}
-            {course.subdetailoverview ? (
+            {stop.description ? (
               <ThemedText
                 type="body"
                 style={{ color: theme.textSecondary, lineHeight: 22, marginTop: Spacing.sm }}
                 numberOfLines={4}
               >
-                {course.subdetailoverview.replace(/<[^>]*>/g, "")}
+                {stop.description.replace(/<[^>]*>/g, "")}
               </ThemedText>
             ) : null}
           </View>
@@ -154,7 +142,7 @@ export default function TripDetailScreen() {
 
   const [seats, setSeats] = useState(1);
 
-  const { data: tripData, isLoading: tripLoading } = useQuery<{ success: boolean; data: TripWithSubCourses }>({
+  const { data: tripData, isLoading: tripLoading } = useQuery<{ success: boolean; data: Trip }>({
     queryKey: ["/api/trips", route.params.tripId],
   });
 
@@ -235,7 +223,7 @@ export default function TripDetailScreen() {
   const isConfirmed = trip.status === "confirmed";
   const isOwnTrip = user?.id === trip.driverId;
   const isBooking = bookMutation.isPending || cancelMutation.isPending;
-  const hasSubCourses = trip.subCourses && trip.subCourses.length > 0;
+  const hasStops = trip.stops && trip.stops.length > 0;
 
   return (
     <KeyboardAwareScrollViewCompat
@@ -406,7 +394,7 @@ export default function TripDetailScreen() {
         </Animated.View>
       ) : null}
 
-      {hasSubCourses ? (
+      {hasStops ? (
         <Animated.View
           entering={FadeInDown.delay(450).springify()}
           style={[
@@ -424,9 +412,9 @@ export default function TripDetailScreen() {
             type="small"
             style={{ color: theme.textSecondary, marginBottom: Spacing.lg }}
           >
-            총 {trip.subCourses!.length}개 코스
+            총 {trip.stops!.length}개 코스
           </ThemedText>
-          <SubCourseTimeline subCourses={trip.subCourses!} theme={theme} />
+          <StopsTimeline stops={trip.stops!} theme={theme} />
         </Animated.View>
       ) : null}
 

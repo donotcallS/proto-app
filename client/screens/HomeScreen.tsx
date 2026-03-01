@@ -472,6 +472,7 @@ const styles = StyleSheet.create({
   recommendedCard: {
     borderRadius: BorderRadius.lg,
     overflow: "hidden",
+    height: RECOMMENDED_CARD_WIDTH * 0.55 + 90,
   },
   recommendedImage: {
     width: "100%",
@@ -480,6 +481,8 @@ const styles = StyleSheet.create({
   },
   recommendedInfo: {
     padding: Spacing.md,
+    height: 90,
+    justifyContent: "center",
   },
   recommendedMeta: {
     flexDirection: "row",

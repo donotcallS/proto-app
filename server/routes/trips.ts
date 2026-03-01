@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { storage } from "../storage";
 import { insertTripSchema } from "@shared/schema";
+import { getCourseSubDetails } from "../services/tourApiService";
 
 const router = Router();
 
@@ -20,7 +21,17 @@ router.get("/:id", async (req, res) => {
     if (!trip) {
       return res.status(404).json({ success: false, error: "Trip not found" });
     }
-    res.json({ success: true, data: trip });
+
+    let subCourses: any[] = [];
+    if (trip.destinationContentId) {
+      try {
+        subCourses = await getCourseSubDetails(trip.destinationContentId);
+      } catch (err) {
+        console.error("세부 코스 조회 실패:", err);
+      }
+    }
+
+    res.json({ success: true, data: { ...trip, subCourses } });
   } catch (error) {
     console.error("Failed to get trip:", error);
     res.status(500).json({ success: false, error: "Failed to get trip" });

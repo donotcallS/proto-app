@@ -1,7 +1,7 @@
 import { db } from "../db";
 import { users, trips } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
-import { getRecommendedCourses } from "./tourApiService";
+import { getRecommendedCourses, getCourseSubDetails } from "./tourApiService";
 
 const SYSTEM_DRIVER_ID = "sopoong-bus-system-driver";
 const SYSTEM_DRIVER_USERNAME = "소풍버스공식";
@@ -99,6 +99,15 @@ export async function seedTripsFromRecommended(): Promise<void> {
 
     await db.insert(trips).values(tripValues);
     console.log(`추천 코스 기반 운행 ${tripValues.length}건 등록 완료`);
+
+    for (const course of recommended) {
+      try {
+        await getCourseSubDetails(course.contentId);
+      } catch (err) {
+        console.log(`세부 코스 사전 캐싱 실패 (${course.contentId}):`, err);
+      }
+    }
+    console.log("추천 코스 세부 일정 사전 캐싱 완료");
   } catch (error) {
     console.error("추천 코스 기반 운행 시드 실패:", error);
   }

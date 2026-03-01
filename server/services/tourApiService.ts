@@ -8,8 +8,8 @@ import {
 } from "../utils/themeClassifier";
 import { SAMPLE_DESTINATIONS, SAMPLE_DESTINATION_DETAILS } from "../data/sampleDestinations";
 import { db } from "../db";
-import { cachedDestinations, cachedThemes } from "@shared/schema";
-import { eq, and, gt } from "drizzle-orm";
+import { cachedDestinations, cachedThemes, cachedCourseDetails } from "@shared/schema";
+import { eq, and, gt, asc } from "drizzle-orm";
 
 const BASE_URL = "https://apis.data.go.kr/B551011/KorService2";
 const DEFAULT_IMAGE = "https://via.placeholder.com/400x300?text=No+Image";
@@ -412,6 +412,75 @@ export async function getThemeDestinations(themeId: string): Promise<ThemeData |
   return fetchThemeDestinations(theme);
 }
 
+export interface SubCourseItem {
+  subnum: number;
+  subcontentId: string;
+  subname: string;
+  subdetailoverview: string;
+  subdetailimg: string;
+}
+
+export async function getCourseSubDetails(contentId: string): Promise<SubCourseItem[]> {
+  try {
+    const now = new Date();
+    const cached = await db.select().from(cachedCourseDetails)
+      .where(and(eq(cachedCourseDetails.contentId, contentId), gt(cachedCourseDetails.expiresAt, now)))
+      .orderBy(asc(cachedCourseDetails.subnum));
+
+    if (cached.length > 0) {
+      console.log(`세부 코스 DB 캐시 HIT: ${contentId}`);
+      return cached.map(c => ({
+        subnum: c.subnum,
+        subcontentId: c.subcontentId || "",
+        subname: c.subname,
+        subdetailoverview: c.subdetailoverview || "",
+        subdetailimg: c.subdetailimg || "",
+      }));
+    }
+
+    console.log(`세부 코스 DB 캐시 MISS: ${contentId}, TourAPI 호출 중...`);
+
+    const result = await fetchFromTourApi("detailInfo2", {
+      contentId,
+      contentTypeId: 25,
+    });
+
+    if (!result.items || result.items.length === 0) return [];
+
+    const expiresAt = new Date(now.getTime() + CACHE_TTL.DESTINATION);
+    const subCourses: SubCourseItem[] = result.items.map((item: any) => ({
+      subnum: parseInt(item.subnum) || 0,
+      subcontentId: item.subcontentid || "",
+      subname: item.subname || "",
+      subdetailoverview: item.subdetailoverview || "",
+      subdetailimg: item.subdetailimg || "",
+    }));
+
+    await db.delete(cachedCourseDetails).where(eq(cachedCourseDetails.contentId, contentId));
+
+    if (subCourses.length > 0) {
+      await db.insert(cachedCourseDetails).values(
+        subCourses.map(sc => ({
+          id: `${contentId}:${sc.subnum}`,
+          contentId,
+          subnum: sc.subnum,
+          subcontentId: sc.subcontentId || null,
+          subname: sc.subname,
+          subdetailoverview: sc.subdetailoverview || null,
+          subdetailimg: sc.subdetailimg || null,
+          cachedAt: now,
+          expiresAt,
+        }))
+      );
+    }
+
+    return subCourses;
+  } catch (error) {
+    console.error(`세부 코스 조회 실패 (${contentId}):`, error);
+    return [];
+  }
+}
+
 export async function getDestinationDetail(contentId: string): Promise<any | null> {
   if (contentId.startsWith("sample_")) {
     const sampleDetail = SAMPLE_DESTINATION_DETAILS[contentId];
@@ -426,6 +495,8 @@ export async function getDestinationDetail(contentId: string): Promise<any | nul
     if (result.items.length === 0) return null;
 
     const item = result.items[0];
+    const subCourses = await getCourseSubDetails(contentId);
+
     return {
       contentId: item.contentid,
       title: item.title,
@@ -438,6 +509,7 @@ export async function getDestinationDetail(contentId: string): Promise<any | nul
       longitude: item.mapx,
       phone: item.tel || "",
       homepage: item.homepage || "",
+      subCourses,
     };
   } catch (error) {
     console.error(`여행지 상세 조회 실패 (${contentId}):`, error);

@@ -74,6 +74,18 @@ export const cachedThemes = pgTable("cached_themes", {
   expiresAt: timestamp("expires_at").notNull(),
 });
 
+export const cachedCourseDetails = pgTable("cached_course_details", {
+  id: varchar("id", { length: 100 }).primaryKey(),
+  contentId: varchar("content_id", { length: 50 }).notNull(),
+  subnum: integer("subnum").notNull(),
+  subcontentId: varchar("subcontent_id", { length: 50 }),
+  subname: varchar("subname", { length: 200 }).notNull(),
+  subdetailoverview: text("subdetailoverview"),
+  subdetailimg: text("subdetailimg"),
+  cachedAt: timestamp("cached_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   name: true,
@@ -104,3 +116,4 @@ export type InsertBooking = z.infer<typeof insertBookingSchema>;
 export type Booking = typeof bookings.$inferSelect;
 export type CachedDestination = typeof cachedDestinations.$inferSelect;
 export type CachedTheme = typeof cachedThemes.$inferSelect;
+export type CachedCourseDetail = typeof cachedCourseDetails.$inferSelect;

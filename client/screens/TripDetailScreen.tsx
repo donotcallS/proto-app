@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   View,
   StyleSheet,
   Pressable,
-  TextInput,
+  Image,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -12,12 +13,8 @@ import { Feather } from "@expo/vector-icons";
 import { format } from "date-fns";
 import { ko } from "date-fns/locale";
 import * as Haptics from "expo-haptics";
-import Animated, {
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -26,10 +23,22 @@ import { Spacing, BorderRadius, Colors } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useUser } from "@/context/UserContext";
 import { Trip, Booking } from "@/types";
-import { tripStorage, bookingStorage } from "@/lib/storage";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { apiRequest } from "@/lib/query-client";
 
 type TripDetailRouteProp = RouteProp<RootStackParamList, "TripDetail">;
+
+interface SubCourse {
+  subnum: number;
+  subcontentId: string;
+  subname: string;
+  subdetailoverview: string;
+  subdetailimg: string;
+}
+
+interface TripWithSubCourses extends Trip {
+  subCourses?: SubCourse[];
+}
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -94,6 +103,46 @@ function SeatSelector({
   );
 }
 
+function SubCourseTimeline({ subCourses, theme }: { subCourses: SubCourse[]; theme: any }) {
+  return (
+    <View style={styles.timelineContainer}>
+      {subCourses.map((course, index) => (
+        <View key={`${course.subnum}-${index}`} style={styles.timelineItem}>
+          <View style={styles.timelineLeft}>
+            <View style={[styles.timelineDot, { backgroundColor: theme.primary }]}>
+              <ThemedText style={styles.timelineDotText}>{course.subnum}</ThemedText>
+            </View>
+            {index < subCourses.length - 1 ? (
+              <View style={[styles.timelineLine, { backgroundColor: theme.primary + "30" }]} />
+            ) : null}
+          </View>
+          <View style={[styles.timelineContent, { backgroundColor: theme.backgroundRoot }]}>
+            <ThemedText type="h4" style={{ marginBottom: Spacing.xs }}>
+              {course.subname}
+            </ThemedText>
+            {course.subdetailimg ? (
+              <Image
+                source={{ uri: course.subdetailimg }}
+                style={styles.subCourseImage}
+                resizeMode="cover"
+              />
+            ) : null}
+            {course.subdetailoverview ? (
+              <ThemedText
+                type="body"
+                style={{ color: theme.textSecondary, lineHeight: 22, marginTop: Spacing.sm }}
+                numberOfLines={4}
+              >
+                {course.subdetailoverview.replace(/<[^>]*>/g, "")}
+              </ThemedText>
+            ) : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function TripDetailScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -101,73 +150,74 @@ export default function TripDetailScreen() {
   const { user } = useUser();
   const route = useRoute<TripDetailRouteProp>();
   const navigation = useNavigation();
+  const queryClient = useQueryClient();
 
-  const [trip, setTrip] = useState<Trip | null>(null);
   const [seats, setSeats] = useState(1);
-  const [isBooking, setIsBooking] = useState(false);
-  const [existingBooking, setExistingBooking] = useState<Booking | null>(null);
 
-  useEffect(() => {
-    const loadTrip = async () => {
-      const tripData = await tripStorage.getById(route.params.tripId);
-      setTrip(tripData);
+  const { data: tripData, isLoading: tripLoading } = useQuery<{ success: boolean; data: TripWithSubCourses }>({
+    queryKey: ["/api/trips", route.params.tripId],
+  });
 
-      if (user && tripData) {
-        const bookings = await bookingStorage.getByTrip(tripData.id);
-        const userBooking = bookings.find((b) => b.userId === user.id);
-        setExistingBooking(userBooking || null);
-      }
-    };
-    loadTrip();
-  }, [route.params.tripId, user]);
+  const { data: bookingsData } = useQuery<{ success: boolean; data: Booking[] }>({
+    queryKey: ["/api/bookings/user", user?.id],
+    enabled: !!user,
+  });
 
-  const handleBooking = async () => {
-    if (!trip || !user) return;
+  const trip = tripData?.data;
+  const existingBooking = bookingsData?.data?.find(
+    (b) => b.tripId === route.params.tripId && b.status === "confirmed"
+  );
 
-    setIsBooking(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    try {
-      await bookingStorage.create({
-        tripId: trip.id,
-        userId: user.id,
-        userName: user.name,
+  const bookMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/bookings", {
+        tripId: trip!.id,
+        userId: user!.id,
+        userName: user!.name,
         seats,
-        totalPrice: trip.pricePerPerson * seats,
+        totalPrice: trip!.pricePerPerson * seats,
       });
-
+      return res.json();
+    },
+    onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", route.params.tripId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings/user", user?.id] });
       navigation.goBack();
-    } catch (error) {
-      console.error("Failed to book:", error);
+    },
+    onError: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } finally {
-      setIsBooking(false);
-    }
-  };
+    },
+  });
 
-  const handleCancelBooking = async () => {
-    if (!existingBooking) return;
-
-    setIsBooking(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    try {
-      await bookingStorage.cancel(existingBooking.id);
+  const cancelMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("PATCH", `/api/bookings/${existingBooking!.id}/cancel`);
+      return res.json();
+    },
+    onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setExistingBooking(null);
-      
-      const updatedTrip = await tripStorage.getById(route.params.tripId);
-      setTrip(updatedTrip);
-    } catch (error) {
-      console.error("Failed to cancel:", error);
+      queryClient.invalidateQueries({ queryKey: ["/api/trips", route.params.tripId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings/user", user?.id] });
+    },
+    onError: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } finally {
-      setIsBooking(false);
-    }
+    },
+  });
+
+  const handleBooking = () => {
+    if (!trip || !user) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    bookMutation.mutate();
   };
 
-  if (!trip) {
+  const handleCancelBooking = () => {
+    if (!existingBooking) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    cancelMutation.mutate();
+  };
+
+  if (tripLoading || !trip) {
     return (
       <View
         style={[
@@ -175,7 +225,7 @@ export default function TripDetailScreen() {
           { backgroundColor: theme.backgroundRoot },
         ]}
       >
-        <ThemedText>로딩 중...</ThemedText>
+        <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
   }
@@ -184,6 +234,8 @@ export default function TripDetailScreen() {
   const progress = trip.currentPassengers / trip.minPassengers;
   const isConfirmed = trip.status === "confirmed";
   const isOwnTrip = user?.id === trip.driverId;
+  const isBooking = bookMutation.isPending || cancelMutation.isPending;
+  const hasSubCourses = trip.subCourses && trip.subCourses.length > 0;
 
   return (
     <KeyboardAwareScrollViewCompat
@@ -194,6 +246,16 @@ export default function TripDetailScreen() {
         paddingHorizontal: Spacing.lg,
       }}
     >
+      {trip.thumbnail ? (
+        <Animated.View entering={FadeInDown.delay(50).springify()}>
+          <Image
+            source={{ uri: trip.thumbnail }}
+            style={styles.heroImage}
+            resizeMode="cover"
+          />
+        </Animated.View>
+      ) : null}
+
       <Animated.View
         entering={FadeInDown.delay(100).springify()}
         style={[styles.heroCard, { backgroundColor: theme.backgroundDefault }]}
@@ -344,6 +406,30 @@ export default function TripDetailScreen() {
         </Animated.View>
       ) : null}
 
+      {hasSubCourses ? (
+        <Animated.View
+          entering={FadeInDown.delay(450).springify()}
+          style={[
+            styles.subCoursesCard,
+            { backgroundColor: theme.backgroundDefault },
+          ]}
+        >
+          <View style={styles.subCoursesHeader}>
+            <Feather name="navigation" size={20} color={theme.primary} />
+            <ThemedText type="h4" style={{ marginLeft: Spacing.sm }}>
+              세부 일정
+            </ThemedText>
+          </View>
+          <ThemedText
+            type="small"
+            style={{ color: theme.textSecondary, marginBottom: Spacing.lg }}
+          >
+            총 {trip.subCourses!.length}개 코스
+          </ThemedText>
+          <SubCourseTimeline subCourses={trip.subCourses!} theme={theme} />
+        </Animated.View>
+      ) : null}
+
       {existingBooking ? (
         <Animated.View
           entering={FadeInDown.delay(500).springify()}
@@ -429,6 +515,13 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+  },
+  heroImage: {
+    width: "100%",
+    height: 200,
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.md,
+    backgroundColor: "#E0E0E0",
   },
   heroCard: {
     borderRadius: BorderRadius.lg,
@@ -519,6 +612,57 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
     marginBottom: Spacing.md,
+  },
+  subCoursesCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  subCoursesHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.xs,
+  },
+  timelineContainer: {
+    paddingLeft: 4,
+  },
+  timelineItem: {
+    flexDirection: "row",
+    minHeight: 80,
+  },
+  timelineLeft: {
+    alignItems: "center",
+    width: 32,
+    marginRight: Spacing.md,
+  },
+  timelineDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  timelineDotText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  timelineLine: {
+    width: 2,
+    flex: 1,
+    marginVertical: 4,
+  },
+  timelineContent: {
+    flex: 1,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  subCourseImage: {
+    width: "100%",
+    height: 140,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: "#E0E0E0",
   },
   bookingCard: {
     borderRadius: BorderRadius.lg,

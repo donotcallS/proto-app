@@ -22,6 +22,14 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
+interface SubCourse {
+  subnum: number;
+  subcontentId: string;
+  subname: string;
+  subdetailoverview: string;
+  subdetailimg: string;
+}
+
 interface DestinationDetail {
   contentId: string;
   title: string;
@@ -34,6 +42,46 @@ interface DestinationDetail {
   longitude: string;
   phone: string;
   homepage: string;
+  subCourses?: SubCourse[];
+}
+
+function SubCourseTimeline({ subCourses, theme }: { subCourses: SubCourse[]; theme: any }) {
+  return (
+    <View style={styles.timelineContainer}>
+      {subCourses.map((course, index) => (
+        <View key={`${course.subnum}-${index}`} style={styles.timelineItem}>
+          <View style={styles.timelineLeft}>
+            <View style={[styles.timelineDot, { backgroundColor: theme.primary }]}>
+              <ThemedText style={styles.timelineDotText}>{course.subnum}</ThemedText>
+            </View>
+            {index < subCourses.length - 1 ? (
+              <View style={[styles.timelineLine, { backgroundColor: theme.primary + "30" }]} />
+            ) : null}
+          </View>
+          <View style={[styles.timelineContent, { backgroundColor: theme.backgroundDefault }]}>
+            <ThemedText type="h4" style={{ marginBottom: Spacing.xs }}>
+              {course.subname}
+            </ThemedText>
+            {course.subdetailimg ? (
+              <Image
+                source={{ uri: course.subdetailimg }}
+                style={styles.subCourseImage}
+                resizeMode="cover"
+              />
+            ) : null}
+            {course.subdetailoverview ? (
+              <ThemedText
+                type="body"
+                style={{ color: theme.textSecondary, lineHeight: 22, marginTop: Spacing.sm }}
+              >
+                {course.subdetailoverview.replace(/<[^>]*>/g, "")}
+              </ThemedText>
+            ) : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 export default function DestinationDetailScreen() {
@@ -89,6 +137,8 @@ export default function DestinationDetailScreen() {
     );
   }
 
+  const hasSubCourses = destination.subCourses && destination.subCourses.length > 0;
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
@@ -123,6 +173,24 @@ export default function DestinationDetailScreen() {
             <ThemedText type="body" style={{ lineHeight: 24, color: theme.textSecondary }}>
               {destination.description.replace(/<[^>]*>/g, "")}
             </ThemedText>
+          </View>
+        ) : null}
+
+        {hasSubCourses ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Feather name="navigation" size={20} color={theme.primary} />
+              <ThemedText type="h4" style={{ marginLeft: Spacing.sm }}>
+                세부 코스
+              </ThemedText>
+            </View>
+            <ThemedText
+              type="small"
+              style={{ color: theme.textSecondary, marginBottom: Spacing.lg }}
+            >
+              총 {destination.subCourses!.length}개 코스
+            </ThemedText>
+            <SubCourseTimeline subCourses={destination.subCourses!} theme={theme} />
           </View>
         ) : null}
 
@@ -195,6 +263,11 @@ const styles = StyleSheet.create({
   section: {
     marginTop: Spacing.lg,
   },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.xs,
+  },
   actionButtons: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -207,5 +280,46 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.md,
+  },
+  timelineContainer: {
+    paddingLeft: 4,
+  },
+  timelineItem: {
+    flexDirection: "row",
+    minHeight: 80,
+  },
+  timelineLeft: {
+    alignItems: "center",
+    width: 32,
+    marginRight: Spacing.md,
+  },
+  timelineDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  timelineDotText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  timelineLine: {
+    width: 2,
+    flex: 1,
+    marginVertical: 4,
+  },
+  timelineContent: {
+    flex: 1,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  subCourseImage: {
+    width: "100%",
+    height: 160,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: "#E0E0E0",
   },
 });

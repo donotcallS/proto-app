@@ -125,6 +125,18 @@ CREATE TABLE cached_themes (
   cached_at TIMESTAMP DEFAULT NOW(),
   expires_at TIMESTAMP NOT NULL
 );
+
+CREATE TABLE cached_course_details (
+  id VARCHAR(100) PRIMARY KEY,
+  content_id VARCHAR(50) NOT NULL,
+  subnum INTEGER NOT NULL,
+  subcontent_id VARCHAR(50),
+  subname VARCHAR(200) NOT NULL,
+  subdetailoverview TEXT,
+  subdetailimg TEXT,
+  cached_at TIMESTAMP DEFAULT NOW(),
+  expires_at TIMESTAMP NOT NULL
+);
 ```
 
 ## API Endpoints
@@ -150,6 +162,13 @@ CREATE TABLE cached_themes (
 - 메모리 캐시 대신 DB 캐시 사용 (서버 재시작 시에도 유지)
 
 ## Recent Changes
+- 세부 코스(subcourse) 기능 추가 (2026-03-01)
+  - TourAPI detailInfo2 API로 추천 코스의 세부 일정 데이터 조회
+  - cached_course_details 테이블 추가 (DB 캐싱, TTL: 24시간)
+  - DestinationDetailScreen: 타임라인 UI로 세부 코스 표시
+  - TripDetailScreen: API 기반으로 전환, 썸네일 이미지 + 세부 일정 표시
+  - tripSeeder: 시드 시 세부 코스 데이터 사전 캐싱
+  - 추천 코스 카드 높이 통일
 - 홈 화면 추천 코스 섹션 추가 (2026-02-28)
   - TourAPI 추천 관광코스(contentTypeId=25) 데이터 상단 배치
   - 테마별 여행 섹션은 아래로 이동

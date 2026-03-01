@@ -26,16 +26,6 @@ import { useTheme } from "@/hooks/useTheme";
 import { useUser } from "@/context/UserContext";
 import { tripApi } from "@/lib/api";
 
-const POPULAR_DESTINATIONS = [
-  "강릉 경포대",
-  "부산 해운대",
-  "전주 한옥마을",
-  "속초 설악산",
-  "경주 불국사",
-  "여수 밤바다",
-  "제주도",
-  "안동 하회마을",
-];
 
 type CreateTripFromDestinationRoute = RouteProp<RootStackParamList, "CreateTripFromDestination">;
 
@@ -203,35 +193,6 @@ export default function CreateTripScreen() {
           value={destination}
           onChangeText={setDestination}
         />
-        <View style={styles.destinationTags}>
-          {POPULAR_DESTINATIONS.slice(0, 4).map((dest) => (
-            <Pressable
-              key={dest}
-              style={[
-                styles.destinationTag,
-                {
-                  backgroundColor:
-                    destination === dest
-                      ? theme.primary
-                      : theme.backgroundSecondary,
-                },
-              ]}
-              onPress={() => {
-                setDestination(dest);
-                Haptics.selectionAsync();
-              }}
-            >
-              <ThemedText
-                type="small"
-                style={{
-                  color: destination === dest ? "#FFFFFF" : theme.text,
-                }}
-              >
-                {dest}
-              </ThemedText>
-            </Pressable>
-          ))}
-        </View>
       </View>
 
       <View style={styles.section}>
@@ -485,17 +446,6 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     fontSize: 16,
     borderWidth: 1,
-  },
-  destinationTags: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-  },
-  destinationTag: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.full,
   },
   dateButton: {
     flexDirection: "row",

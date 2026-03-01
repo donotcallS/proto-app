@@ -250,26 +250,27 @@ export default function TripDetailScreen() {
       >
         <View style={styles.routeHeader}>
           <View style={styles.routeInfo}>
-            <View style={styles.locationPin}>
-              <View
-                style={[styles.pinDot, { backgroundColor: theme.primary }]}
-              />
-              <View
-                style={[styles.pinLine, { backgroundColor: theme.border }]}
-              />
-              <View
-                style={[styles.pinDot, { backgroundColor: Colors.light.error }]}
-              />
+            <View style={styles.routeStopRow}>
+              <View style={[styles.pinDot, { backgroundColor: theme.primary }]} />
+              <ThemedText type="h4" style={{ flex: 1 }}>{trip.departure}</ThemedText>
             </View>
-            <View style={styles.routeText}>
-              <ThemedText type="h4">{trip.departure}</ThemedText>
-              <ThemedText
-                type="small"
-                style={{ color: theme.textSecondary, marginVertical: Spacing.xs }}
-              >
-                약 {Math.floor(Math.random() * 2 + 2)}시간 소요
-              </ThemedText>
-              <ThemedText type="h4">{trip.destination}</ThemedText>
+            {trip.stops && trip.stops.length > 0 ? (
+              trip.stops.map((stop) => (
+                <React.Fragment key={stop.id || stop.stopOrder}>
+                  <View style={[styles.pinLine, { backgroundColor: theme.border }]} />
+                  <View style={styles.routeStopRow}>
+                    <View style={[styles.pinDot, { backgroundColor: theme.textSecondary, opacity: 0.6 }]} />
+                    <ThemedText type="body" style={{ flex: 1, color: theme.textSecondary }}>
+                      {stop.name}
+                    </ThemedText>
+                  </View>
+                </React.Fragment>
+              ))
+            ) : null}
+            <View style={[styles.pinLine, { backgroundColor: theme.border }]} />
+            <View style={styles.routeStopRow}>
+              <View style={[styles.pinDot, { backgroundColor: Colors.light.error }]} />
+              <ThemedText type="h4" style={{ flex: 1 }}>{trip.destination}</ThemedText>
             </View>
           </View>
           <View
@@ -521,26 +522,24 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   routeInfo: {
-    flexDirection: "row",
     flex: 1,
   },
-  locationPin: {
+  routeStopRow: {
+    flexDirection: "row",
     alignItems: "center",
-    marginRight: Spacing.md,
-    paddingTop: 4,
+    gap: Spacing.md,
   },
   pinDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
+    flexShrink: 0,
   },
   pinLine: {
     width: 2,
-    height: 30,
-    marginVertical: 4,
-  },
-  routeText: {
-    flex: 1,
+    height: 16,
+    marginLeft: 4,
+    marginVertical: 2,
   },
   statusBadge: {
     paddingHorizontal: Spacing.sm,

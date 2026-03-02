@@ -24,7 +24,7 @@ export const trips = pgTable("trips", {
   destination: varchar("destination", { length: 100 }).notNull(),
   destinationContentId: varchar("destination_content_id", { length: 50 }),
   thumbnail: text("thumbnail"),
-  departureDate: timestamp("departure_date").notNull(),
+  departureDate: varchar("departure_date", { length: 100 }).notNull(),
   minPassengers: integer("min_passengers").notNull().default(4),
   maxPassengers: integer("max_passengers").notNull().default(20),
   currentPassengers: integer("current_passengers").notNull().default(0),
@@ -106,7 +106,10 @@ export const insertUserSchema = createInsertSchema(users).pick({
 });
 
 export const insertTripSchema = createInsertSchema(trips, {
-  departureDate: z.coerce.date(),
+  departureDate: z.union([
+    z.string(),
+    z.date().transform((d) => d.toISOString()),
+  ]),
 }).omit({
   id: true,
   createdAt: true,

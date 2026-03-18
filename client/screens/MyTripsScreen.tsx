@@ -51,33 +51,19 @@ function BookingCard({
     transform: [{ scale: scale.value }],
   }));
 
-  const handlePressIn = () => {
-    scale.value = withSpring(0.98, { damping: 15 });
-  };
-
-  const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15 });
-  };
-
   const getStatusColor = () => {
     switch (booking.status) {
-      case "confirmed":
-        return Colors.light.success;
-      case "cancelled":
-        return Colors.light.error;
-      default:
-        return Colors.light.warning;
+      case "confirmed": return Colors.light.success;
+      case "cancelled": return Colors.light.error;
+      default: return Colors.light.warning;
     }
   };
 
   const getStatusText = () => {
     switch (booking.status) {
-      case "confirmed":
-        return "확정됨";
-      case "cancelled":
-        return "취소됨";
-      default:
-        return "대기중";
+      case "confirmed": return "확정됨";
+      case "cancelled": return "취소됨";
+      default: return "대기중";
     }
   };
 
@@ -88,30 +74,15 @@ function BookingCard({
     <Animated.View entering={FadeInDown.delay(index * 100).springify()}>
       <AnimatedPressable
         onPress={onPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
+        onPressIn={() => { scale.value = withSpring(0.98, { damping: 15 }); }}
+        onPressOut={() => { scale.value = withSpring(1, { damping: 15 }); }}
         style={animatedStyle}
       >
-        <View
-          style={[
-            styles.bookingCard,
-            { backgroundColor: theme.backgroundDefault },
-          ]}
-        >
-          <View style={styles.bookingHeader}>
-            <View
-              style={[
-                styles.statusBadge,
-                { backgroundColor: getStatusColor() + "20" },
-              ]}
-            >
-              <View
-                style={[styles.statusDot, { backgroundColor: getStatusColor() }]}
-              />
-              <ThemedText
-                type="small"
-                style={{ color: getStatusColor(), fontWeight: "600" }}
-              >
+        <View style={[styles.card, { backgroundColor: theme.backgroundDefault }]}>
+          <View style={styles.cardHeader}>
+            <View style={[styles.statusBadge, { backgroundColor: getStatusColor() + "20" }]}>
+              <View style={[styles.statusDot, { backgroundColor: getStatusColor() }]} />
+              <ThemedText type="small" style={{ color: getStatusColor(), fontWeight: "600" }}>
                 {getStatusText()}
               </ThemedText>
             </View>
@@ -120,46 +91,144 @@ function BookingCard({
             </ThemedText>
           </View>
 
-          <View style={styles.routeContainer}>
+          <View style={styles.routeRow}>
             <ThemedText type="h4">{trip.departure}</ThemedText>
-            <Feather
-              name="arrow-right"
-              size={18}
-              color={theme.primary}
-              style={styles.arrowIcon}
-            />
+            <Feather name="arrow-right" size={18} color={theme.primary} style={{ marginHorizontal: Spacing.md }} />
             <ThemedText type="h4">{trip.destination}</ThemedText>
           </View>
 
-          <View style={styles.bookingDetails}>
-            <View style={styles.detailRow}>
+          <View style={styles.detailsRow}>
+            <View style={styles.detailItem}>
               <Feather name="calendar" size={14} color={theme.textSecondary} />
-              <ThemedText
-                type="small"
-                style={{ color: theme.textSecondary, marginLeft: 6 }}
-              >
-                {format(new Date(trip.departureDate), "M월 d일 (EEE)", {
-                  locale: ko,
-                })}
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: 6 }}>
+                {format(new Date(trip.departureDate), "M월 d일 (EEE)", { locale: ko })}
               </ThemedText>
             </View>
-            <View style={styles.detailRow}>
+            <View style={styles.detailItem}>
               <Feather name="users" size={14} color={theme.textSecondary} />
-              <ThemedText
-                type="small"
-                style={{ color: theme.textSecondary, marginLeft: 6 }}
-              >
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: 6 }}>
                 {booking.seats}명
               </ThemedText>
             </View>
           </View>
 
-          <View style={styles.bookingFooter}>
-            <ThemedText type="body" style={{ color: theme.textSecondary }}>
-              결제 금액
-            </ThemedText>
+          <View style={styles.cardFooter}>
+            <ThemedText type="body" style={{ color: theme.textSecondary }}>결제 금액</ThemedText>
             <ThemedText type="h3" style={{ color: theme.primary }}>
               {booking.totalPrice.toLocaleString()}원
+            </ThemedText>
+          </View>
+        </View>
+      </AnimatedPressable>
+    </Animated.View>
+  );
+}
+
+function TripCard({
+  trip,
+  onPress,
+  index,
+}: {
+  trip: Trip;
+  onPress: () => void;
+  index: number;
+}) {
+  const { theme } = useTheme();
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const getTripStatusColor = () => {
+    switch (trip.status) {
+      case "confirmed": return Colors.light.success;
+      case "cancelled": return Colors.light.error;
+      case "completed": return theme.textSecondary;
+      default: return Colors.light.warning;
+    }
+  };
+
+  const getTripStatusText = () => {
+    switch (trip.status) {
+      case "confirmed": return "확정됨";
+      case "cancelled": return "취소됨";
+      case "completed": return "완료됨";
+      default: return "모집중";
+    }
+  };
+
+  const progress = trip.minPassengers > 0
+    ? Math.min(trip.currentPassengers / trip.minPassengers, 1)
+    : 0;
+
+  return (
+    <Animated.View entering={FadeInDown.delay(index * 100).springify()}>
+      <AnimatedPressable
+        onPress={onPress}
+        onPressIn={() => { scale.value = withSpring(0.98, { damping: 15 }); }}
+        onPressOut={() => { scale.value = withSpring(1, { damping: 15 }); }}
+        style={animatedStyle}
+      >
+        <View style={[styles.card, { backgroundColor: theme.backgroundDefault }]}>
+          <View style={styles.cardHeader}>
+            <View style={[styles.statusBadge, { backgroundColor: getTripStatusColor() + "20" }]}>
+              <View style={[styles.statusDot, { backgroundColor: getTripStatusColor() }]} />
+              <ThemedText type="small" style={{ color: getTripStatusColor(), fontWeight: "600" }}>
+                {getTripStatusText()}
+              </ThemedText>
+            </View>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              {format(new Date(trip.departureDate), "M월 d일 (EEE)", { locale: ko })}
+            </ThemedText>
+          </View>
+
+          <View style={styles.routeRow}>
+            <ThemedText type="h4" numberOfLines={1} style={{ flex: 1 }}>
+              {trip.departure}
+            </ThemedText>
+            <Feather name="arrow-right" size={18} color={theme.primary} style={{ marginHorizontal: Spacing.md }} />
+            <ThemedText type="h4" numberOfLines={1} style={{ flex: 1 }}>
+              {trip.destination}
+            </ThemedText>
+          </View>
+
+          <View style={styles.detailsRow}>
+            <View style={styles.detailItem}>
+              <Feather name="users" size={14} color={theme.textSecondary} />
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: 6 }}>
+                {trip.currentPassengers}/{trip.maxPassengers}명
+              </ThemedText>
+            </View>
+            <View style={styles.detailItem}>
+              <Feather name="user-check" size={14} color={theme.textSecondary} />
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: 6 }}>
+                최소 {trip.minPassengers}명
+              </ThemedText>
+            </View>
+          </View>
+
+          <View style={styles.progressRow}>
+            <View style={[styles.progressBar, { backgroundColor: theme.border }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${progress * 100}%` as any,
+                    backgroundColor: progress >= 1 ? Colors.light.success : theme.primary,
+                  },
+                ]}
+              />
+            </View>
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: Spacing.sm }}>
+              {Math.round(progress * 100)}%
+            </ThemedText>
+          </View>
+
+          <View style={styles.cardFooter}>
+            <ThemedText type="body" style={{ color: theme.textSecondary }}>1인 요금</ThemedText>
+            <ThemedText type="h3" style={{ color: theme.primary }}>
+              {trip.pricePerPerson.toLocaleString()}원
             </ThemedText>
           </View>
         </View>
@@ -177,23 +246,32 @@ export default function MyTripsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [driverTrips, setDriverTrips] = useState<Trip[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [filter, setFilter] = useState<FilterType>("upcoming");
 
-  const loadBookings = async () => {
+  const isDriver = user?.isDriver ?? false;
+  const tripLabel = isDriver ? "운행" : "여행";
+
+  const loadData = async () => {
     if (!user) return;
     try {
-      const userBookings = await bookingApi.getByUser(user.id);
-      const trips = await tripApi.getAll();
-      const tripMap = new Map(trips.map(t => [t.id, t]));
-      const bookingsWithTrips = userBookings.map(b => ({
-        ...b,
-        trip: tripMap.get(b.tripId),
-      }));
-      setBookings(bookingsWithTrips);
+      if (isDriver) {
+        const trips = await tripApi.getByDriver(user.id);
+        setDriverTrips(trips);
+      } else {
+        const userBookings = await bookingApi.getByUser(user.id);
+        const allTrips = await tripApi.getAll();
+        const tripMap = new Map(allTrips.map(t => [t.id, t]));
+        const bookingsWithTrips = userBookings.map(b => ({
+          ...b,
+          trip: tripMap.get(b.tripId),
+        }));
+        setBookings(bookingsWithTrips);
+      }
     } catch (error) {
-      console.error("Failed to load bookings:", error);
+      console.error("Failed to load data:", error);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -202,72 +280,54 @@ export default function MyTripsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadBookings();
-    }, [user])
+      loadData();
+    }, [user, isDriver])
   );
 
   const handleRefresh = () => {
     setIsRefreshing(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    loadBookings();
+    loadData();
   };
 
   const now = new Date();
-  const filteredBookings = bookings.filter((booking) => {
-    if (!booking.trip) return false;
-    const tripDate = new Date(booking.trip.departureDate);
-    if (filter === "upcoming") {
-      return tripDate >= now && booking.status !== "cancelled";
-    }
-    return tripDate < now || booking.status === "cancelled";
-  });
 
-  const isDriver = user?.isDriver;
-  const tripLabel = isDriver ? "운행" : "여행";
+  const filteredItems = isDriver
+    ? driverTrips.filter((trip) => {
+        const tripDate = new Date(trip.departureDate);
+        return filter === "upcoming"
+          ? tripDate >= now && trip.status !== "cancelled"
+          : tripDate < now || trip.status === "cancelled";
+      })
+    : bookings.filter((booking) => {
+        if (!booking.trip) return false;
+        const tripDate = new Date(booking.trip.departureDate);
+        return filter === "upcoming"
+          ? tripDate >= now && booking.status !== "cancelled"
+          : tripDate < now || booking.status === "cancelled";
+      });
 
   const renderHeader = () => (
     <View style={styles.filterContainer}>
       <Pressable
         style={[
           styles.filterButton,
-          {
-            backgroundColor:
-              filter === "upcoming" ? theme.primary : theme.backgroundDefault,
-          },
+          { backgroundColor: filter === "upcoming" ? theme.primary : theme.backgroundDefault },
         ]}
-        onPress={() => {
-          setFilter("upcoming");
-          Haptics.selectionAsync();
-        }}
+        onPress={() => { setFilter("upcoming"); Haptics.selectionAsync(); }}
       >
-        <ThemedText
-          style={[
-            styles.filterText,
-            { color: filter === "upcoming" ? "#FFFFFF" : theme.text },
-          ]}
-        >
+        <ThemedText style={[styles.filterText, { color: filter === "upcoming" ? "#FFFFFF" : theme.text }]}>
           예정된 {tripLabel}
         </ThemedText>
       </Pressable>
       <Pressable
         style={[
           styles.filterButton,
-          {
-            backgroundColor:
-              filter === "past" ? theme.primary : theme.backgroundDefault,
-          },
+          { backgroundColor: filter === "past" ? theme.primary : theme.backgroundDefault },
         ]}
-        onPress={() => {
-          setFilter("past");
-          Haptics.selectionAsync();
-        }}
+        onPress={() => { setFilter("past"); Haptics.selectionAsync(); }}
       >
-        <ThemedText
-          style={[
-            styles.filterText,
-            { color: filter === "past" ? "#FFFFFF" : theme.text },
-          ]}
-        >
+        <ThemedText style={[styles.filterText, { color: filter === "past" ? "#FFFFFF" : theme.text }]}>
           지난 {tripLabel}
         </ThemedText>
       </Pressable>
@@ -284,10 +344,7 @@ export default function MyTripsScreen() {
       <ThemedText type="h4" style={styles.emptyTitle}>
         {filter === "upcoming" ? `예정된 ${tripLabel}이 없어요` : `지난 ${tripLabel}이 없어요`}
       </ThemedText>
-      <ThemedText
-        type="body"
-        style={{ color: theme.textSecondary, textAlign: "center" }}
-      >
+      <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center" }}>
         {filter === "upcoming"
           ? isDriver
             ? "운행 등록 탭에서\n새 운행을 등록해보세요!"
@@ -307,20 +364,31 @@ export default function MyTripsScreen() {
         flexGrow: 1,
       }}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
-      data={filteredBookings}
+      data={filteredItems as any[]}
       keyExtractor={(item) => item.id}
-      renderItem={({ item, index }) => (
-        <BookingCard
-          booking={item}
-          index={index}
-          onPress={() => {
-            Haptics.selectionAsync();
-            if (item.trip) {
-              navigation.navigate("TripDetail", { tripId: item.trip.id });
-            }
-          }}
-        />
-      )}
+      renderItem={({ item, index }) =>
+        isDriver ? (
+          <TripCard
+            trip={item as Trip}
+            index={index}
+            onPress={() => {
+              Haptics.selectionAsync();
+              navigation.navigate("TripDetail", { tripId: item.id });
+            }}
+          />
+        ) : (
+          <BookingCard
+            booking={item as Booking}
+            index={index}
+            onPress={() => {
+              Haptics.selectionAsync();
+              if ((item as Booking).trip) {
+                navigation.navigate("TripDetail", { tripId: (item as Booking).trip!.id });
+              }
+            }}
+          />
+        )
+      }
       ListHeaderComponent={renderHeader}
       ListEmptyComponent={isLoading ? null : renderEmpty}
       ItemSeparatorComponent={() => <View style={{ height: Spacing.md }} />}
@@ -350,11 +418,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
-  bookingCard: {
+  card: {
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
   },
-  bookingHeader: {
+  cardHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -373,27 +441,39 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
   },
-  routeContainer: {
+  routeRow: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: Spacing.md,
   },
-  arrowIcon: {
-    marginHorizontal: Spacing.md,
-  },
-  bookingDetails: {
+  detailsRow: {
     flexDirection: "row",
     gap: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  detailItem: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: Spacing.md,
     paddingBottom: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: "rgba(0,0,0,0.05)",
   },
-  detailRow: {
-    flexDirection: "row",
-    alignItems: "center",
+  progressBar: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    overflow: "hidden",
   },
-  bookingFooter: {
+  progressFill: {
+    height: "100%",
+    borderRadius: 2,
+  },
+  cardFooter: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",

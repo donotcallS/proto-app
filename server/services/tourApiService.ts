@@ -249,10 +249,10 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
       const eventStartDate = today.toISOString().slice(0, 10).replace(/-/g, "");
 
       const result = await fetchFromTourApi("searchFestival2", {
-        numOfRows: 10,
+        numOfRows: 30,
         pageNo: 1,
         eventStartDate,
-        arrange: "A",
+        arrange: "R",
       });
       items = result.items;
       totalCount = result.totalCount;
@@ -264,10 +264,11 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
       for (const keyword of theme.keywords.slice(0, 3)) {
         try {
           const keywordResult = await fetchFromTourApi("searchKeyword2", {
-            numOfRows: 5,
+            numOfRows: 10,
             pageNo: 1,
             keyword,
             contentTypeId,
+            arrange: "R",
           });
 
           for (const item of keywordResult.items) {
@@ -282,14 +283,14 @@ async function fetchThemeDestinations(theme: ThemeConfig): Promise<ThemeData> {
         }
       }
 
-      items = allItems.slice(0, 10);
+      items = allItems.slice(0, 30);
     } else {
       const contentTypeId = theme.contentTypeIds[0];
       const params: Record<string, string | number> = {
-        numOfRows: 10,
+        numOfRows: 30,
         pageNo: 1,
         contentTypeId,
-        arrange: "P",
+        arrange: "R",
       };
 
       if (theme.areaCode && theme.areaCode.length > 0) {
@@ -339,10 +340,10 @@ async function fetchRecommendedCourses(): Promise<DestinationItem[]> {
 
   try {
     const result = await fetchFromTourApi("areaBasedList2", {
-      numOfRows: 10,
+      numOfRows: 30,
       pageNo: 1,
       contentTypeId: 25,
-      arrange: "P",
+      arrange: "R",
     });
 
     const destinations = result.items.map((item: any) =>

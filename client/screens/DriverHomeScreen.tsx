@@ -131,13 +131,27 @@ export default function DriverHomeScreen() {
       : 0;
   const avgRating = 4.8;
 
-  const sortedMonthTrips = [...monthTrips].sort((a, b) => {
-    try {
-      return new Date(a.departureDate).getTime() - new Date(b.departureDate).getTime();
-    } catch {
-      return 0;
-    }
-  });
+  const sortedMonthTrips = React.useMemo(() => {
+    const active = monthTrips
+      .filter((t) => t.status !== "completed")
+      .sort((a, b) => {
+        try {
+          return new Date(a.departureDate).getTime() - new Date(b.departureDate).getTime();
+        } catch {
+          return 0;
+        }
+      });
+    const completed = monthTrips
+      .filter((t) => t.status === "completed")
+      .sort((a, b) => {
+        try {
+          return new Date(b.departureDate).getTime() - new Date(a.departureDate).getTime();
+        } catch {
+          return 0;
+        }
+      });
+    return [...active, ...completed];
+  }, [monthTrips]);
 
   const initial = user?.name?.charAt(0) || "기";
 
@@ -182,7 +196,9 @@ export default function DriverHomeScreen() {
               이번 달 수입
             </ThemedText>
             <ThemedText
-              style={{ fontSize: 32, fontWeight: "700", color: "#fff", letterSpacing: -1 }}
+              style={{ fontSize: 26, fontWeight: "700", color: "#fff", letterSpacing: -1 }}
+              adjustsFontSizeToFit
+              numberOfLines={1}
             >
               {monthIncome.toLocaleString()}원
             </ThemedText>

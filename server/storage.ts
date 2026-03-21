@@ -130,8 +130,24 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(bookings).where(eq(bookings.userId, userId)).orderBy(desc(bookings.createdAt));
   }
 
-  async getBookingsByTrip(tripId: string): Promise<Booking[]> {
-    return db.select().from(bookings).where(eq(bookings.tripId, tripId)).orderBy(desc(bookings.createdAt));
+  async getBookingsByTrip(tripId: string): Promise<(Booking & { userPhone?: string })[]> {
+    const rows = await db
+      .select({
+        id: bookings.id,
+        tripId: bookings.tripId,
+        userId: bookings.userId,
+        userName: bookings.userName,
+        seats: bookings.seats,
+        totalPrice: bookings.totalPrice,
+        status: bookings.status,
+        createdAt: bookings.createdAt,
+        userPhone: users.phone,
+      })
+      .from(bookings)
+      .leftJoin(users, eq(bookings.userId, users.id))
+      .where(eq(bookings.tripId, tripId))
+      .orderBy(desc(bookings.createdAt));
+    return rows.map(r => ({ ...r, userPhone: r.userPhone ?? undefined }));
   }
 
   async createBooking(insertBooking: InsertBooking): Promise<Booking> {

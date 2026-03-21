@@ -15,9 +15,14 @@ router.post("/", async (req, res) => {
       });
     }
 
+    const VALID_ROLES = ["traveler", "driver", "creator"];
+    const incomingRole = parsed.data.role as string | undefined;
+    if (incomingRole && !VALID_ROLES.includes(incomingRole)) {
+      return res.status(400).json({ success: false, error: "Invalid role. Must be traveler, driver, or creator" });
+    }
+
     const existingUser = await storage.getUserByUsername(parsed.data.username);
     if (existingUser) {
-      const incomingRole = parsed.data.role as string | undefined;
       if (incomingRole && incomingRole !== existingUser.role) {
         const isDriver = incomingRole === "driver";
         const updated = await storage.updateUserRole(existingUser.id, incomingRole, isDriver);

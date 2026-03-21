@@ -43,6 +43,15 @@ function PassengerRow({ booking, index }: { booking: Booking; index: number }) {
           <ThemedText type="small" style={{ color: theme.textSecondary }}>
             {booking.seats}석 · {booking.totalPrice.toLocaleString()}원
           </ThemedText>
+          {booking.userPhone ? (
+            <ThemedText type="small" style={{ color: theme.primary, marginTop: 2 }}>
+              {booking.userPhone}
+            </ThemedText>
+          ) : (
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
+              연락처 미등록
+            </ThemedText>
+          )}
         </View>
         <View style={[styles.statusBadge, { backgroundColor: statusColor + "18" }]}>
           <ThemedText type="small" style={{ color: statusColor, fontWeight: '600' }}>{statusLabel}</ThemedText>

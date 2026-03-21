@@ -113,6 +113,12 @@ export default function DriverSettlementScreen() {
     setIsRefreshing(false);
   };
 
+  React.useEffect(() => {
+    if (selectedMonth === null && sortedMonths.length > 0) {
+      setSelectedMonth(sortedMonths[0]);
+    }
+  }, [sortedMonths.length]);
+
   const totalIncome = trips.reduce(
     (s, t) => s + t.pricePerPerson * t.currentPassengers,
     0,
@@ -131,10 +137,6 @@ export default function DriverSettlementScreen() {
   }
 
   const sortedMonths = Array.from(monthMap.keys()).sort().reverse();
-
-  if (selectedMonth === null && sortedMonths.length > 0) {
-    setSelectedMonth(sortedMonths[0]);
-  }
 
   const displayedTrips =
     selectedMonth && monthMap.has(selectedMonth)

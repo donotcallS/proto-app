@@ -41,6 +41,7 @@ export interface Booking {
   tripId: string;
   userId: string;
   userName: string;
+  userPhone?: string;
   seats: number;
   totalPrice: number;
   status: "pending" | "confirmed" | "cancelled";

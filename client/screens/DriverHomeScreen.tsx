@@ -11,7 +11,7 @@ import { Feather } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { format, isToday } from "date-fns";
+import { format } from "date-fns";
 import { ko } from "date-fns/locale";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -51,18 +51,24 @@ function StatCard({
   );
 }
 
-function TodayTripCard({ trip }: { trip: Trip }) {
+function MonthTripCard({ trip }: { trip: Trip }) {
   const { theme } = useTheme();
+  const isCompleted = trip.status === "completed";
   const statusColor =
-    trip.status === "confirmed" ? Colors.light.success : Colors.light.warning;
-  const statusLabel = trip.status === "confirmed" ? "확정" : "모집중";
+    isCompleted
+      ? theme.textSecondary
+      : trip.status === "confirmed"
+        ? Colors.light.success
+        : Colors.light.warning;
+  const statusLabel =
+    isCompleted ? "완료" : trip.status === "confirmed" ? "확정" : "모집중";
 
-  let timeStr = "";
+  let dateStr = "";
   try {
     const d = new Date(trip.departureDate);
-    timeStr = format(d, "HH:mm", { locale: ko });
+    dateStr = format(d, "M.dd (E) HH:mm", { locale: ko });
   } catch {
-    timeStr = trip.departureDate;
+    dateStr = trip.departureDate;
   }
 
   return (
@@ -72,7 +78,7 @@ function TodayTripCard({ trip }: { trip: Trip }) {
           {trip.destination}
         </ThemedText>
         <ThemedText type="small" style={{ color: theme.textSecondary }}>
-          {trip.departure} 출발 · {timeStr}
+          {trip.departure} · {dateStr}
         </ThemedText>
       </View>
       <View style={[styles.statusBadge, { backgroundColor: statusColor + "18" }]}>
@@ -125,11 +131,11 @@ export default function DriverHomeScreen() {
       : 0;
   const avgRating = 4.8;
 
-  const todayTrips = trips.filter((t) => {
+  const sortedMonthTrips = [...monthTrips].sort((a, b) => {
     try {
-      return isToday(new Date(t.departureDate));
+      return new Date(a.departureDate).getTime() - new Date(b.departureDate).getTime();
     } catch {
-      return false;
+      return 0;
     }
   });
 
@@ -243,11 +249,14 @@ export default function DriverHomeScreen() {
           </View>
 
           <View style={styles.sectionHeader}>
-            <ThemedText type="h4">오늘 일정</ThemedText>
+            <ThemedText type="h4">이번달 일정</ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              {sortedMonthTrips.length}건
+            </ThemedText>
           </View>
 
-          {todayTrips.length > 0 ? (
-            todayTrips.map((trip) => <TodayTripCard key={trip.id} trip={trip} />)
+          {sortedMonthTrips.length > 0 ? (
+            sortedMonthTrips.map((trip) => <MonthTripCard key={trip.id} trip={trip} />)
           ) : (
             <View
               style={[
@@ -260,7 +269,7 @@ export default function DriverHomeScreen() {
                 type="body"
                 style={{ color: theme.textSecondary, marginTop: Spacing.sm }}
               >
-                오늘 예정된 운행이 없습니다
+                이번달 예정된 운행이 없습니다
               </ThemedText>
             </View>
           )}
@@ -340,6 +349,9 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     marginBottom: Spacing.md,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   todayCard: {
     borderRadius: BorderRadius.md,

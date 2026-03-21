@@ -113,30 +113,36 @@ export default function DriverSettlementScreen() {
     setIsRefreshing(false);
   };
 
-  React.useEffect(() => {
-    if (selectedMonth === null && sortedMonths.length > 0) {
-      setSelectedMonth(sortedMonths[0]);
-    }
-  }, [sortedMonths.length]);
-
   const totalIncome = trips.reduce(
     (s, t) => s + t.pricePerPerson * t.currentPassengers,
     0,
   );
 
-  const monthMap = new Map<string, Trip[]>();
-  for (const trip of trips) {
-    try {
-      const d = new Date(trip.departureDate);
-      const key = getMonthKey(d);
-      if (!monthMap.has(key)) monthMap.set(key, []);
-      monthMap.get(key)!.push(trip);
-    } catch {
-      // skip invalid dates
+  const monthMap = React.useMemo(() => {
+    const map = new Map<string, Trip[]>();
+    for (const trip of trips) {
+      try {
+        const d = new Date(trip.departureDate);
+        const key = getMonthKey(d);
+        if (!map.has(key)) map.set(key, []);
+        map.get(key)!.push(trip);
+      } catch {
+        // skip invalid dates
+      }
     }
-  }
+    return map;
+  }, [trips]);
 
-  const sortedMonths = Array.from(monthMap.keys()).sort().reverse();
+  const sortedMonths = React.useMemo(
+    () => Array.from(monthMap.keys()).sort().reverse(),
+    [monthMap],
+  );
+
+  React.useEffect(() => {
+    if (selectedMonth === null && sortedMonths.length > 0) {
+      setSelectedMonth(sortedMonths[0]);
+    }
+  }, [sortedMonths.length]);
 
   const displayedTrips =
     selectedMonth && monthMap.has(selectedMonth)

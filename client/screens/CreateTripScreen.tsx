@@ -274,14 +274,32 @@ export default function CreateTripScreen() {
           </ThemedText>
         </Pressable>
         {showDatePicker ? (
-          <DateTimePicker
-            value={departureDate}
-            mode="date"
-            display={Platform.OS === "ios" ? "spinner" : "default"}
-            onChange={handleDateChange}
-            minimumDate={new Date()}
-            locale="ko"
-          />
+          Platform.OS === 'web' ? (
+            <TextInput
+              style={[styles.input, {
+                backgroundColor: theme.backgroundDefault,
+                color: theme.text,
+                borderColor: theme.border,
+                marginTop: Spacing.sm,
+              }]}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={theme.textSecondary}
+              onChangeText={(text) => {
+                const d = new Date(text);
+                if (!isNaN(d.getTime())) setDepartureDate(d);
+              }}
+              defaultValue={departureDate.toISOString().split('T')[0]}
+            />
+          ) : (
+            <DateTimePicker
+              value={departureDate}
+              mode="date"
+              display={Platform.OS === "ios" ? "spinner" : "default"}
+              onChange={handleDateChange}
+              minimumDate={new Date()}
+              locale="ko"
+            />
+          )
         ) : null}
       </View>
 

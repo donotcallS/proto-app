@@ -6,6 +6,7 @@ import CreateTripScreen from "@/screens/CreateTripScreen";
 import LoginScreen from "@/screens/LoginScreen";
 import DestinationDetailScreen from "@/screens/DestinationDetailScreen";
 import ThemeDestinationsScreen from "@/screens/ThemeDestinationsScreen";
+import DriverPassengersScreen from "@/screens/DriverPassengersScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { useUser } from "@/context/UserContext";
 import { ActivityIndicator, View } from "react-native";
@@ -72,6 +73,13 @@ export default function RootStackNavigator() {
             options={{
               headerTitle: "운행 등록",
             }}
+          />
+          <Stack.Screen
+            name="DriverPassengers"
+            component={DriverPassengersScreen}
+            options={({ route }) => ({
+              headerTitle: route.params?.tripName ?? "탑승자 명단",
+            })}
           />
         </>
       ) : (

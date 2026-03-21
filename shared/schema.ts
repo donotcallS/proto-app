@@ -11,6 +11,7 @@ export const users = pgTable("users", {
   name: varchar("name", { length: 100 }).notNull(),
   phone: varchar("phone", { length: 20 }),
   isDriver: boolean("is_driver").default(false),
+  role: varchar("role", { length: 20 }).default("traveler"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -103,6 +104,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   name: true,
   phone: true,
   isDriver: true,
+  role: true,
 });
 
 export const insertTripSchema = createInsertSchema(trips, {

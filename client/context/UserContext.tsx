@@ -8,9 +8,8 @@ const USER_STORAGE_KEY = "sopoong_user_id";
 interface UserContextType {
   user: User | null;
   isLoading: boolean;
-  login: (name: string, isDriver: boolean) => Promise<void>;
+  login: (name: string, role: 'traveler' | 'driver' | 'creator') => Promise<void>;
   logout: () => Promise<void>;
-  toggleDriverMode: () => Promise<void>;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
@@ -40,9 +39,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
     loadUser();
   }, []);
 
-  const login = async (name: string, isDriver: boolean) => {
+  const login = async (name: string, role: 'traveler' | 'driver' | 'creator') => {
     const username = name.toLowerCase().replace(/\s/g, "_");
-    const newUser = await userApi.createOrLogin(username, name, isDriver);
+    const newUser = await userApi.createOrLogin(username, name, role);
     await AsyncStorage.setItem(USER_STORAGE_KEY, newUser.id);
     setUser(newUser);
   };
@@ -52,15 +51,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
-  const toggleDriverMode = async () => {
-    if (user) {
-      const updatedUser = await userApi.updateDriverStatus(user.id, !user.isDriver);
-      setUser(updatedUser);
-    }
-  };
-
   return (
-    <UserContext.Provider value={{ user, isLoading, login, logout, toggleDriverMode }}>
+    <UserContext.Provider value={{ user, isLoading, login, logout }}>
       {children}
     </UserContext.Provider>
   );

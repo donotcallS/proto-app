@@ -12,23 +12,31 @@ import * as Haptics from "expo-haptics";
 import { ThemedView } from "@/components/ThemedView";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
-import { Spacing, BorderRadius, Colors } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useUser } from "@/context/UserContext";
 
+type Role = 'traveler' | 'driver' | 'creator';
+
+const ROLES: { key: Role; label: string; sub: string }[] = [
+  { key: 'traveler', label: '여행객', sub: '여행 검색 · 예약' },
+  { key: 'driver', label: '버스 기사', sub: '운행 등록 · 관리' },
+  { key: 'creator', label: '여행 크리에이터', sub: '여행 코스 기획 · 상품 등록' },
+];
+
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
   const { login } = useUser();
   const [name, setName] = useState("");
-  const [isDriver, setIsDriver] = useState(false);
+  const [role, setRole] = useState<Role>('traveler');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async () => {
     if (!name.trim()) return;
     setIsLoading(true);
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await login(name.trim(), isDriver);
+    await login(name.trim(), role);
     setIsLoading(false);
   };
 
@@ -75,50 +83,42 @@ export default function LoginScreen() {
             사용 목적
           </ThemedText>
           <View style={styles.roleButtons}>
-            <Pressable
-              style={[
-                styles.roleButton,
-                {
-                  backgroundColor: !isDriver ? theme.primary : theme.backgroundDefault,
-                  borderColor: !isDriver ? theme.primary : theme.border,
-                },
-              ]}
-              onPress={() => {
-                setIsDriver(false);
-                Haptics.selectionAsync();
-              }}
-            >
-              <ThemedText
-                style={[
-                  styles.roleText,
-                  { color: !isDriver ? "#FFFFFF" : theme.text },
-                ]}
-              >
-                여행객
-              </ThemedText>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.roleButton,
-                {
-                  backgroundColor: isDriver ? theme.primary : theme.backgroundDefault,
-                  borderColor: isDriver ? theme.primary : theme.border,
-                },
-              ]}
-              onPress={() => {
-                setIsDriver(true);
-                Haptics.selectionAsync();
-              }}
-            >
-              <ThemedText
-                style={[
-                  styles.roleText,
-                  { color: isDriver ? "#FFFFFF" : theme.text },
-                ]}
-              >
-                버스 기사
-              </ThemedText>
-            </Pressable>
+            {ROLES.map((r) => {
+              const isSelected = role === r.key;
+              return (
+                <Pressable
+                  key={r.key}
+                  style={[
+                    styles.roleButton,
+                    {
+                      backgroundColor: isSelected ? theme.primary : theme.backgroundDefault,
+                      borderColor: isSelected ? theme.primary : theme.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    setRole(r.key);
+                    Haptics.selectionAsync();
+                  }}
+                >
+                  <ThemedText
+                    style={[
+                      styles.roleText,
+                      { color: isSelected ? "#FFFFFF" : theme.text },
+                    ]}
+                  >
+                    {r.label}
+                  </ThemedText>
+                  <ThemedText
+                    style={[
+                      styles.roleSub,
+                      { color: isSelected ? "rgba(255,255,255,0.8)" : theme.textSecondary },
+                    ]}
+                  >
+                    {r.sub}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
@@ -147,11 +147,11 @@ const styles = StyleSheet.create({
   },
   logoContainer: {
     alignItems: "center",
-    marginBottom: Spacing["4xl"],
+    marginBottom: Spacing["3xl"],
   },
   logo: {
-    width: 100,
-    height: 100,
+    width: 80,
+    height: 80,
     marginBottom: Spacing.lg,
   },
   appName: {
@@ -177,23 +177,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   roleContainer: {
-    marginBottom: Spacing["3xl"],
+    marginBottom: Spacing["2xl"],
   },
   roleButtons: {
-    flexDirection: "row",
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   roleButton: {
-    flex: 1,
-    height: Spacing.inputHeight,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
     borderRadius: BorderRadius.sm,
-    alignItems: "center",
-    justifyContent: "center",
     borderWidth: 1,
   },
   roleText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "600",
+    marginBottom: 2,
+  },
+  roleSub: {
+    fontSize: 12,
   },
   loginButton: {
     marginTop: Spacing.lg,

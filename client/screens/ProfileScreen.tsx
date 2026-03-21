@@ -3,7 +3,6 @@ import {
   View,
   StyleSheet,
   Pressable,
-  Switch,
   Image,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -81,24 +80,28 @@ function SettingsItem({
   );
 }
 
+const ROLE_CONFIG = {
+  traveler: { label: '여행객', icon: 'user' as const, color: '#4A90E2' },
+  driver: { label: '버스 기사', icon: 'truck' as const, color: '#27AE60' },
+  creator: { label: '여행 크리에이터', icon: 'compass' as const, color: '#9B59B6' },
+};
+
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
-  const { user, logout, toggleDriverMode } = useUser();
+  const { user, logout } = useUser();
 
   const handleLogout = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     await logout();
   };
 
-  const handleToggleDriver = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    await toggleDriverMode();
-  };
-
   if (!user) return null;
+
+  const role = user.role || (user.isDriver ? 'driver' : 'traveler');
+  const roleConfig = ROLE_CONFIG[role] || ROLE_CONFIG.traveler;
 
   return (
     <KeyboardAwareScrollViewCompat
@@ -116,10 +119,10 @@ export default function ProfileScreen() {
         <View
           style={[
             styles.avatarContainer,
-            { backgroundColor: theme.primary + "20" },
+            { backgroundColor: roleConfig.color + "20" },
           ]}
         >
-          <ThemedText type="h1" style={{ color: theme.primary }}>
+          <ThemedText type="h1" style={{ color: roleConfig.color }}>
             {user.name.charAt(0)}
           </ThemedText>
         </View>
@@ -129,55 +132,24 @@ export default function ProfileScreen() {
         <View
           style={[
             styles.roleBadge,
-            {
-              backgroundColor: user.isDriver
-                ? Colors.light.success + "20"
-                : theme.primary + "20",
-            },
+            { backgroundColor: roleConfig.color + "20" },
           ]}
         >
           <Feather
-            name={user.isDriver ? "truck" : "user"}
+            name={roleConfig.icon}
             size={14}
-            color={user.isDriver ? Colors.light.success : theme.primary}
+            color={roleConfig.color}
           />
           <ThemedText
             type="small"
             style={{
-              color: user.isDriver ? Colors.light.success : theme.primary,
+              color: roleConfig.color,
               fontWeight: "600",
               marginLeft: 6,
             }}
           >
-            {user.isDriver ? "버스 기사" : "여행객"}
+            {roleConfig.label}
           </ThemedText>
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText
-          type="small"
-          style={[styles.sectionTitle, { color: theme.textSecondary }]}
-        >
-          계정 설정
-        </ThemedText>
-        <View style={styles.settingsGroup}>
-          <SettingsItem
-            icon="truck"
-            title="기사 모드"
-            subtitle="운행을 등록하고 관리할 수 있어요"
-            rightElement={
-              <Switch
-                value={user.isDriver}
-                onValueChange={handleToggleDriver}
-                trackColor={{
-                  false: theme.border,
-                  true: Colors.light.success + "80",
-                }}
-                thumbColor={user.isDriver ? Colors.light.success : "#FFFFFF"}
-              />
-            }
-          />
         </View>
       </View>
 

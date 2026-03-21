@@ -10,5 +10,6 @@ export type RootStackParamList = {
     description?: string;
     stops: { name: string }[];
   };
+  DriverPassengers: { tripId: string; tripName: string };
   Login: undefined;
 };

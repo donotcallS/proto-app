@@ -8,8 +8,9 @@ interface ApiResponse<T> {
 }
 
 export const userApi = {
-  async createOrLogin(username: string, name: string, isDriver: boolean): Promise<User> {
-    const res = await apiRequest("POST", "/api/users", { username, name, isDriver });
+  async createOrLogin(username: string, name: string, role: 'traveler' | 'driver' | 'creator'): Promise<User> {
+    const isDriver = role === 'driver';
+    const res = await apiRequest("POST", "/api/users", { username, name, isDriver, role });
     const json: ApiResponse<User> = await res.json();
     if (!json.success || !json.data) throw new Error(json.error || "Failed to create user");
     return json.data;

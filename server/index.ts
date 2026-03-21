@@ -170,7 +170,14 @@ function configureExpoAndLanding(app: express.Application) {
   const landingPageTemplate = fs.readFileSync(templatePath, "utf-8");
   const appName = getAppName();
 
+  const webDistPath = path.resolve(process.cwd(), "web-dist");
+  const hasWebDist = fs.existsSync(webDistPath);
+  const webIndexPath = path.join(webDistPath, "index.html");
+
   log("Serving static Expo files with dynamic manifest routing");
+  if (hasWebDist) {
+    log("Web build found at web-dist/ - browser requests will serve web app");
+  }
 
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.path.startsWith("/api")) {
@@ -187,6 +194,10 @@ function configureExpoAndLanding(app: express.Application) {
     }
 
     if (req.path === "/") {
+      if (hasWebDist && fs.existsSync(webIndexPath)) {
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        return res.sendFile(webIndexPath);
+      }
       return serveLandingPage({
         req,
         res,
@@ -199,6 +210,9 @@ function configureExpoAndLanding(app: express.Application) {
   });
 
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
+  if (hasWebDist) {
+    app.use(express.static(webDistPath));
+  }
   app.use(express.static(path.resolve(process.cwd(), "static-build")));
 
   log("Expo routing: Checking expo-platform header on / and /manifest");

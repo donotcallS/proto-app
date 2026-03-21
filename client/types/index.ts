@@ -4,6 +4,7 @@ export interface User {
   name: string;
   phone?: string;
   isDriver: boolean;
+  role: 'traveler' | 'driver' | 'creator';
   createdAt: string;
 }
 

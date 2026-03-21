@@ -174,6 +174,19 @@ CREATE TABLE cached_course_details (
 - 메모리 캐시 대신 DB 캐시 사용 (서버 재시작 시에도 유지)
 
 ## Recent Changes
+- 역할별 앱 화면 리뉴얼 (2026-03-21)
+  - DB: users 테이블에 `role varchar(20) DEFAULT 'traveler'` 컬럼 추가
+  - LoginScreen: 3가지 역할 선택 카드 (여행객/버스기사/여행크리에이터)
+  - ProfileScreen: 기사 모드 토글 제거, 역할 배지 표시
+  - DriverHomeScreen: 수입 현황 카드, 통계(운행수/평점/완료율), 오늘 일정
+  - DriverMyTripsScreen: 모집중/확정/완료 3탭 필터, 탑승자 명단 버튼
+  - DriverPassengersScreen: 탑승자 목록 + 요약 헤더 (예약수/좌석/수입)
+  - DriverSettlementScreen: 완료 운행별 정산 내역 + 이번달 수입 카드
+  - CreatorMyProductsScreen: DriverMyTripsScreen 재사용 (isCreator=true)
+  - 역할별 탭 네비게이터: 여행객/기사/크리에이터 각 전용 탭 구성
+  - RootStackNavigator: DriverPassengers 라우트 추가
+  - CreateTripScreen: DateTimePicker 웹 폴백 (TextInput) 추가
+  - server/index.ts: web-dist/ 빌드 감지 및 서빙 지원
 - 기사 모드 추천코스 → 운행 등록 연동 (2026-03-01)
   - RootStackParamList를 client/types/navigation.ts로 분리 (순환 의존성 해소)
   - RootStackNavigator: CreateTripFromDestination 라우트 추가 (CreateTripScreen 재사용)

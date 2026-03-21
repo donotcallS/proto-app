@@ -20,7 +20,7 @@ export default function MyTripsStackNavigator() {
         name="MyTrips"
         component={MyTripsScreen}
         options={{
-          headerTitle: user?.isDriver ? "내 운행" : "내 여행",
+          headerTitle: user?.role === 'driver' ? "내 운행" : "내 여행",
         }}
       />
     </Stack.Navigator>

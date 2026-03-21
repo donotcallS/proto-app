@@ -17,6 +17,12 @@ router.post("/", async (req, res) => {
 
     const existingUser = await storage.getUserByUsername(parsed.data.username);
     if (existingUser) {
+      const incomingRole = parsed.data.role as string | undefined;
+      if (incomingRole && incomingRole !== existingUser.role) {
+        const isDriver = incomingRole === "driver";
+        const updated = await storage.updateUserRole(existingUser.id, incomingRole, isDriver);
+        return res.json({ success: true, data: updated ?? existingUser });
+      }
       return res.json({ success: true, data: existingUser });
     }
 

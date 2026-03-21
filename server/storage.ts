@@ -19,6 +19,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUserDriverStatus(id: string, isDriver: boolean): Promise<User | undefined>;
+  updateUserRole(id: string, role: string, isDriver: boolean): Promise<User | undefined>;
   
   getAllTrips(): Promise<Trip[]>;
   getTripById(id: string): Promise<Trip | undefined>;
@@ -58,6 +59,14 @@ export class DatabaseStorage implements IStorage {
   async updateUserDriverStatus(id: string, isDriver: boolean): Promise<User | undefined> {
     const [user] = await db.update(users)
       .set({ isDriver })
+      .where(eq(users.id, id))
+      .returning();
+    return user;
+  }
+
+  async updateUserRole(id: string, role: string, isDriver: boolean): Promise<User | undefined> {
+    const [user] = await db.update(users)
+      .set({ role, isDriver })
       .where(eq(users.id, id))
       .returning();
     return user;

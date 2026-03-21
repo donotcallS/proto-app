@@ -178,7 +178,7 @@ export default function DriverSettlementScreen() {
                 type="small"
                 style={{ color: "rgba(255,255,255,0.8)", marginBottom: 4 }}
               >
-                전체 누적 수입
+                이번 달 수입
               </ThemedText>
               <ThemedText
                 style={{
@@ -188,13 +188,13 @@ export default function DriverSettlementScreen() {
                   letterSpacing: -1,
                 }}
               >
-                {totalIncome.toLocaleString()}원
+                {selectedIncome.toLocaleString()}원
               </ThemedText>
               <ThemedText
                 type="small"
                 style={{ color: "rgba(255,255,255,0.7)", marginTop: 4 }}
               >
-                완료 {trips.length}건
+                누적 수입 {totalIncome.toLocaleString()}원 · 완료 {trips.length}건
               </ThemedText>
             </View>
 

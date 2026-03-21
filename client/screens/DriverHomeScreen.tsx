@@ -24,28 +24,43 @@ import { Trip } from "@/types";
 
 const TARGET_INCOME = 3_000_000;
 
-function StatCard({ icon, value, label, color }: { icon: keyof typeof Feather.glyphMap; value: string; label: string; color: string }) {
+function StatCard({
+  icon,
+  value,
+  label,
+  color,
+}: {
+  icon: keyof typeof Feather.glyphMap;
+  value: string;
+  label: string;
+  color: string;
+}) {
   const { theme } = useTheme();
   return (
     <View style={[styles.statCard, { backgroundColor: theme.backgroundDefault }]}>
       <View style={[styles.statIcon, { backgroundColor: color + "18" }]}>
         <Feather name={icon} size={20} color={color} />
       </View>
-      <ThemedText type="h3" style={{ color }}>{value}</ThemedText>
-      <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>{label}</ThemedText>
+      <ThemedText type="h3" style={{ color }}>
+        {value}
+      </ThemedText>
+      <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
+        {label}
+      </ThemedText>
     </View>
   );
 }
 
 function TodayTripCard({ trip }: { trip: Trip }) {
   const { theme } = useTheme();
-  const statusColor = trip.status === 'confirmed' ? Colors.light.success : Colors.light.warning;
-  const statusLabel = trip.status === 'confirmed' ? '확정' : '모집중';
+  const statusColor =
+    trip.status === "confirmed" ? Colors.light.success : Colors.light.warning;
+  const statusLabel = trip.status === "confirmed" ? "확정" : "모집중";
 
-  let timeStr = '';
+  let timeStr = "";
   try {
     const d = new Date(trip.departureDate);
-    timeStr = format(d, 'HH:mm', { locale: ko });
+    timeStr = format(d, "HH:mm", { locale: ko });
   } catch {
     timeStr = trip.departureDate;
   }
@@ -53,11 +68,17 @@ function TodayTripCard({ trip }: { trip: Trip }) {
   return (
     <View style={[styles.todayCard, { backgroundColor: theme.backgroundDefault }]}>
       <View style={styles.todayCardLeft}>
-        <ThemedText type="body" style={{ fontWeight: '600' }} numberOfLines={1}>{trip.destination}</ThemedText>
-        <ThemedText type="small" style={{ color: theme.textSecondary }}>{trip.departure} 출발 · {timeStr}</ThemedText>
+        <ThemedText type="body" style={{ fontWeight: "600" }} numberOfLines={1}>
+          {trip.destination}
+        </ThemedText>
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>
+          {trip.departure} 출발 · {timeStr}
+        </ThemedText>
       </View>
       <View style={[styles.statusBadge, { backgroundColor: statusColor + "18" }]}>
-        <ThemedText type="small" style={{ color: statusColor, fontWeight: '600' }}>{statusLabel}</ThemedText>
+        <ThemedText type="small" style={{ color: statusColor, fontWeight: "600" }}>
+          {statusLabel}
+        </ThemedText>
       </View>
     </View>
   );
@@ -70,8 +91,9 @@ export default function DriverHomeScreen() {
   const { user } = useUser();
 
   const { data: trips = [] } = useQuery<Trip[]>({
-    queryKey: ['/api/trips/driver', user?.id],
-    queryFn: () => user ? tripApi.getByDriver(user.id) : Promise.resolve([]),
+    queryKey: ["/api/trips/driver", user?.id],
+    queryFn: () =>
+      user ? tripApi.getByDriver(user.id) : Promise.resolve([]),
     enabled: !!user,
   });
 
@@ -79,30 +101,39 @@ export default function DriverHomeScreen() {
   const thisMonth = now.getMonth();
   const thisYear = now.getFullYear();
 
-  const monthTrips = trips.filter(t => {
+  const monthTrips = trips.filter((t) => {
     try {
       const d = new Date(t.departureDate);
       return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   });
 
-  const completedTrips = trips.filter(t => t.status === 'completed');
-  const monthCompleted = monthTrips.filter(t => t.status === 'completed');
+  const completedTrips = trips.filter((t) => t.status === "completed");
+  const monthCompleted = monthTrips.filter((t) => t.status === "completed");
 
-  const monthIncome = monthCompleted.reduce((sum, t) => sum + t.pricePerPerson * t.currentPassengers, 0);
+  const monthIncome = monthCompleted.reduce(
+    (sum, t) => sum + t.pricePerPerson * t.currentPassengers,
+    0,
+  );
   const incomeProgress = Math.min(monthIncome / TARGET_INCOME, 1);
-  const incomePercent = monthIncome > 0 ? Math.round((monthIncome / Math.max(monthCompleted.reduce((s, t) => s + t.pricePerPerson * t.maxPassengers, 0), 1)) * 100) : 0;
 
-  const completionRate = trips.length > 0 ? Math.round((completedTrips.length / trips.length) * 100) : 0;
+  const completionRate =
+    trips.length > 0
+      ? Math.round((completedTrips.length / trips.length) * 100)
+      : 0;
   const avgRating = 4.8;
 
-  const todayTrips = trips.filter(t => {
+  const todayTrips = trips.filter((t) => {
     try {
       return isToday(new Date(t.departureDate));
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   });
 
-  const initial = user?.name?.charAt(0) || '기';
+  const initial = user?.name?.charAt(0) || "기";
 
   return (
     <ThemedView style={{ flex: 1 }}>
@@ -117,7 +148,9 @@ export default function DriverHomeScreen() {
         <Animated.View entering={FadeInDown.springify()}>
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>환영합니다</ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                환영합니다
+              </ThemedText>
               <ThemedText type="h2" style={{ marginTop: 2 }}>
                 {user?.name}님
               </ThemedText>
@@ -129,39 +162,84 @@ export default function DriverHomeScreen() {
               <Feather name="bell" size={20} color={theme.text} />
             </Pressable>
             <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-              <ThemedText type="body" style={{ color: '#fff', fontWeight: '700' }}>{initial}</ThemedText>
+              <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>
+                {initial}
+              </ThemedText>
             </View>
           </View>
 
           <View style={[styles.incomeCard, { backgroundColor: theme.primary }]}>
-            <ThemedText type="small" style={{ color: 'rgba(255,255,255,0.8)', marginBottom: Spacing.xs }}>이번 달 수입</ThemedText>
-            <ThemedText style={{ fontSize: 32, fontWeight: '700', color: '#fff', letterSpacing: -1 }}>
+            <ThemedText
+              type="small"
+              style={{ color: "rgba(255,255,255,0.8)", marginBottom: Spacing.xs }}
+            >
+              이번 달 수입
+            </ThemedText>
+            <ThemedText
+              style={{ fontSize: 32, fontWeight: "700", color: "#fff", letterSpacing: -1 }}
+            >
               {monthIncome.toLocaleString()}원
             </ThemedText>
-            {incomePercent > 0 ? (
+            {monthIncome > 0 ? (
               <View style={styles.incomeGrowth}>
-                <Feather name="trending-up" size={14} color="rgba(255,255,255,0.9)" />
-                <ThemedText type="small" style={{ color: 'rgba(255,255,255,0.9)', marginLeft: 4 }}>
+                <Feather
+                  name="trending-up"
+                  size={14}
+                  color="rgba(255,255,255,0.9)"
+                />
+                <ThemedText
+                  type="small"
+                  style={{ color: "rgba(255,255,255,0.9)", marginLeft: 4 }}
+                >
                   목표까지 {(TARGET_INCOME - monthIncome).toLocaleString()}원
                 </ThemedText>
               </View>
             ) : (
-              <ThemedText type="small" style={{ color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
+              <ThemedText
+                type="small"
+                style={{ color: "rgba(255,255,255,0.7)", marginTop: 4 }}
+              >
                 이번 달 완료된 운행이 없습니다
               </ThemedText>
             )}
             <View style={styles.progressBg}>
-              <View style={[styles.progressFill, { width: `${incomeProgress * 100}%` as any }]} />
+              <View style={[styles.progressRow]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { flex: Math.max(incomeProgress, 0.001) },
+                  ]}
+                />
+                <View style={{ flex: Math.max(1 - incomeProgress, 0) }} />
+              </View>
             </View>
-            <ThemedText type="small" style={{ color: 'rgba(255,255,255,0.7)', textAlign: 'right', marginTop: 4 }}>
+            <ThemedText
+              type="small"
+              style={{ color: "rgba(255,255,255,0.7)", textAlign: "right", marginTop: 4 }}
+            >
               목표: {TARGET_INCOME.toLocaleString()}원
             </ThemedText>
           </View>
 
           <View style={styles.statsRow}>
-            <StatCard icon="truck" value={`${monthTrips.length}건`} label="이번달 운행" color={theme.primary} />
-            <StatCard icon="star" value={`${avgRating}★`} label="평균 평점" color="#F1C40F" />
-            <StatCard icon="check-circle" value={`${completionRate}%`} label="완료율" color={Colors.light.success} />
+            <StatCard
+              icon="truck"
+              value={`${monthTrips.length}건`}
+              label="이번달 운행"
+              color={theme.primary}
+            />
+            <StatCard
+              icon="star"
+              value={`${avgRating}★`}
+              label="평균 평점"
+              color="#F1C40F"
+            />
+            <StatCard
+              icon="check-circle"
+              value={`${completionRate}%`}
+              label="완료율"
+              color={Colors.light.success}
+            />
           </View>
 
           <View style={styles.sectionHeader}>
@@ -169,13 +247,19 @@ export default function DriverHomeScreen() {
           </View>
 
           {todayTrips.length > 0 ? (
-            todayTrips.map(trip => (
-              <TodayTripCard key={trip.id} trip={trip} />
-            ))
+            todayTrips.map((trip) => <TodayTripCard key={trip.id} trip={trip} />)
           ) : (
-            <View style={[styles.emptyToday, { backgroundColor: theme.backgroundDefault }]}>
+            <View
+              style={[
+                styles.emptyToday,
+                { backgroundColor: theme.backgroundDefault },
+              ]}
+            >
               <Feather name="calendar" size={32} color={theme.textSecondary} />
-              <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
+              <ThemedText
+                type="body"
+                style={{ color: theme.textSecondary, marginTop: Spacing.sm }}
+              >
                 오늘 예정된 운행이 없습니다
               </ThemedText>
             </View>
@@ -188,8 +272,8 @@ export default function DriverHomeScreen() {
 
 const styles = StyleSheet.create({
   headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: Spacing["2xl"],
     gap: Spacing.sm,
   },
@@ -197,15 +281,15 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   avatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   incomeCard: {
     borderRadius: BorderRadius.lg,
@@ -213,24 +297,29 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   incomeGrowth: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginTop: Spacing.xs,
   },
   progressBg: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: "rgba(255,255,255,0.3)",
     marginTop: Spacing.lg,
-    overflow: 'hidden',
+    overflow: "hidden",
+  },
+  progressRow: {
+    flex: 1,
+    flexDirection: "row",
+    height: 6,
   },
   progressFill: {
-    height: '100%',
-    backgroundColor: '#fff',
+    height: 6,
+    backgroundColor: "#fff",
     borderRadius: 3,
   },
   statsRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: Spacing.sm,
     marginBottom: Spacing["2xl"],
   },
@@ -238,15 +327,15 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
-    alignItems: 'center',
+    alignItems: "center",
     gap: 4,
   },
   statIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 4,
   },
   sectionHeader: {
@@ -255,8 +344,8 @@ const styles = StyleSheet.create({
   todayCard: {
     borderRadius: BorderRadius.md,
     padding: Spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: Spacing.sm,
   },
   todayCardLeft: {
@@ -270,6 +359,6 @@ const styles = StyleSheet.create({
   emptyToday: {
     borderRadius: BorderRadius.lg,
     padding: Spacing["3xl"],
-    alignItems: 'center',
+    alignItems: "center",
   },
 });

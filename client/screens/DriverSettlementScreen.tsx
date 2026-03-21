@@ -4,15 +4,17 @@ import {
   FlatList,
   StyleSheet,
   RefreshControl,
+  Pressable,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
 import { ko } from "date-fns/locale";
 import Animated, { FadeInDown } from "react-native-reanimated";
+import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
@@ -24,14 +26,23 @@ import { tripApi } from "@/lib/api";
 
 const MOCK_RATING = 4.8;
 
+function getMonthKey(d: Date): string {
+  return format(d, "yyyy-MM");
+}
+
+function getMonthLabel(key: string): string {
+  const d = new Date(key + "-01");
+  return format(d, "yyyy년 M월", { locale: ko });
+}
+
 function SettlementRow({ trip, index }: { trip: Trip; index: number }) {
   const { theme } = useTheme();
   const income = trip.pricePerPerson * trip.currentPassengers;
 
-  let dateStr = '';
+  let dateStr = "";
   try {
     const d = new Date(trip.departureDate);
-    dateStr = format(d, 'M.d (E)', { locale: ko });
+    dateStr = format(d, "M.d (E)", { locale: ko });
   } catch {
     dateStr = trip.departureDate;
   }
@@ -40,7 +51,7 @@ function SettlementRow({ trip, index }: { trip: Trip; index: number }) {
     <Animated.View entering={FadeInDown.delay(index * 70).springify()}>
       <View style={[styles.row, { backgroundColor: theme.backgroundDefault }]}>
         <View style={{ flex: 1 }}>
-          <ThemedText type="body" style={{ fontWeight: '600' }} numberOfLines={1}>
+          <ThemedText type="body" style={{ fontWeight: "600" }} numberOfLines={1}>
             {trip.destination}
           </ThemedText>
           <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
@@ -48,7 +59,7 @@ function SettlementRow({ trip, index }: { trip: Trip; index: number }) {
           </ThemedText>
         </View>
         <View style={styles.rightSide}>
-          <ThemedText type="body" style={{ color: theme.primary, fontWeight: '700' }}>
+          <ThemedText type="body" style={{ color: theme.primary, fontWeight: "700" }}>
             {income.toLocaleString()}원
           </ThemedText>
           <View style={styles.ratingRow}>
@@ -63,6 +74,16 @@ function SettlementRow({ trip, index }: { trip: Trip; index: number }) {
   );
 }
 
+interface ListItem {
+  type: "header" | "trip";
+  key: string;
+  label?: string;
+  income?: number;
+  count?: number;
+  trip?: Trip;
+  tripIndex?: number;
+}
+
 export default function DriverSettlementScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -72,16 +93,19 @@ export default function DriverSettlementScreen() {
 
   const [trips, setTrips] = useState<Trip[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
 
   const loadTrips = useCallback(async () => {
     if (!user) return;
     const all = await tripApi.getByDriver(user.id);
-    setTrips(all.filter(t => t.status === 'completed'));
+    setTrips(all.filter((t) => t.status === "completed"));
   }, [user]);
 
-  useFocusEffect(useCallback(() => {
-    loadTrips();
-  }, [loadTrips]));
+  useFocusEffect(
+    useCallback(() => {
+      loadTrips();
+    }, [loadTrips]),
+  );
 
   const onRefresh = async () => {
     setIsRefreshing(true);
@@ -89,25 +113,51 @@ export default function DriverSettlementScreen() {
     setIsRefreshing(false);
   };
 
-  const now = new Date();
-  const thisMonth = now.getMonth();
-  const thisYear = now.getFullYear();
+  const totalIncome = trips.reduce(
+    (s, t) => s + t.pricePerPerson * t.currentPassengers,
+    0,
+  );
 
-  const monthTrips = trips.filter(t => {
+  const monthMap = new Map<string, Trip[]>();
+  for (const trip of trips) {
     try {
-      const d = new Date(t.departureDate);
-      return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
-    } catch { return false; }
-  });
+      const d = new Date(trip.departureDate);
+      const key = getMonthKey(d);
+      if (!monthMap.has(key)) monthMap.set(key, []);
+      monthMap.get(key)!.push(trip);
+    } catch {
+      // skip invalid dates
+    }
+  }
 
-  const monthIncome = monthTrips.reduce((s, t) => s + t.pricePerPerson * t.currentPassengers, 0);
-  const totalIncome = trips.reduce((s, t) => s + t.pricePerPerson * t.currentPassengers, 0);
+  const sortedMonths = Array.from(monthMap.keys()).sort().reverse();
+
+  if (selectedMonth === null && sortedMonths.length > 0) {
+    setSelectedMonth(sortedMonths[0]);
+  }
+
+  const displayedTrips =
+    selectedMonth && monthMap.has(selectedMonth)
+      ? monthMap.get(selectedMonth)!
+      : [];
+
+  const selectedIncome = displayedTrips.reduce(
+    (s, t) => s + t.pricePerPerson * t.currentPassengers,
+    0,
+  );
+
+  const listItems: ListItem[] = displayedTrips.map((trip, i) => ({
+    type: "trip",
+    key: `trip-${trip.id}`,
+    trip,
+    tripIndex: i,
+  }));
 
   return (
     <ThemedView style={{ flex: 1 }}>
       <FlatList
-        data={trips}
-        keyExtractor={item => item.id}
+        data={listItems}
+        keyExtractor={(item) => item.key}
         contentContainerStyle={{
           paddingTop: headerHeight + Spacing.lg,
           paddingBottom: tabBarHeight + Spacing["2xl"],
@@ -115,34 +165,108 @@ export default function DriverSettlementScreen() {
         }}
         scrollIndicatorInsets={{ bottom: insets.bottom }}
         refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={theme.primary} />
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.primary}
+          />
         }
         ListHeaderComponent={
           <Animated.View entering={FadeInDown.springify()}>
             <View style={[styles.summaryCard, { backgroundColor: theme.primary }]}>
-              <ThemedText type="small" style={{ color: 'rgba(255,255,255,0.8)', marginBottom: 4 }}>이번 달 정산</ThemedText>
-              <ThemedText style={{ fontSize: 30, fontWeight: '700', color: '#fff', letterSpacing: -1 }}>
-                {monthIncome.toLocaleString()}원
+              <ThemedText
+                type="small"
+                style={{ color: "rgba(255,255,255,0.8)", marginBottom: 4 }}
+              >
+                전체 누적 수입
               </ThemedText>
-              <ThemedText type="small" style={{ color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>
-                누적 수입 {totalIncome.toLocaleString()}원 · 완료 {trips.length}건
+              <ThemedText
+                style={{
+                  fontSize: 30,
+                  fontWeight: "700",
+                  color: "#fff",
+                  letterSpacing: -1,
+                }}
+              >
+                {totalIncome.toLocaleString()}원
+              </ThemedText>
+              <ThemedText
+                type="small"
+                style={{ color: "rgba(255,255,255,0.7)", marginTop: 4 }}
+              >
+                완료 {trips.length}건
               </ThemedText>
             </View>
-            {trips.length > 0 ? (
-              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.md }}>
-                완료된 운행 내역
-              </ThemedText>
+
+            {sortedMonths.length > 1 ? (
+              <View style={styles.monthScroll}>
+                {sortedMonths.map((m) => {
+                  const isActive = selectedMonth === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      style={[
+                        styles.monthChip,
+                        {
+                          backgroundColor: isActive
+                            ? theme.primary
+                            : theme.backgroundDefault,
+                        },
+                      ]}
+                      onPress={() => {
+                        setSelectedMonth(m);
+                        Haptics.selectionAsync();
+                      }}
+                    >
+                      <ThemedText
+                        type="small"
+                        style={{
+                          color: isActive ? "#fff" : theme.textSecondary,
+                          fontWeight: isActive ? "700" : "400",
+                        }}
+                      >
+                        {getMonthLabel(m)}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            {selectedMonth ? (
+              <View style={styles.monthSummary}>
+                <ThemedText type="h4">{getMonthLabel(selectedMonth)}</ThemedText>
+                <ThemedText
+                  type="body"
+                  style={{ color: theme.primary, fontWeight: "700" }}
+                >
+                  {selectedIncome.toLocaleString()}원
+                </ThemedText>
+              </View>
             ) : null}
           </Animated.View>
         }
-        renderItem={({ item, index }) => (
-          <SettlementRow trip={item} index={index} />
-        )}
-        ItemSeparatorComponent={() => <View style={{ height: Spacing.sm }} />}
+        renderItem={({ item }) => {
+          if (item.type === "trip" && item.trip !== undefined) {
+            return (
+              <View style={{ marginBottom: Spacing.sm }}>
+                <SettlementRow trip={item.trip} index={item.tripIndex ?? 0} />
+              </View>
+            );
+          }
+          return null;
+        }}
         ListEmptyComponent={
           <View style={styles.empty}>
             <Feather name="dollar-sign" size={48} color={theme.textSecondary} />
-            <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.lg, textAlign: 'center' }}>
+            <ThemedText
+              type="body"
+              style={{
+                color: theme.textSecondary,
+                marginTop: Spacing.lg,
+                textAlign: "center",
+              }}
+            >
               완료된 운행이 없습니다
             </ThemedText>
           </View>
@@ -156,24 +280,41 @@ const styles = StyleSheet.create({
   summaryCard: {
     borderRadius: BorderRadius.lg,
     padding: Spacing["2xl"],
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
+  },
+  monthScroll: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  monthChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
+  },
+  monthSummary: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     padding: Spacing.lg,
     borderRadius: BorderRadius.lg,
   },
   rightSide: {
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
     gap: 4,
   },
   ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   empty: {
-    alignItems: 'center',
+    alignItems: "center",
     paddingTop: 60,
   },
 });

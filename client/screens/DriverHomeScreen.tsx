@@ -196,8 +196,9 @@ export default function DriverHomeScreen() {
               이번 달 수입
             </ThemedText>
             <ThemedText
-              style={{ fontSize: 26, fontWeight: "700", color: "#fff", letterSpacing: -1 }}
+              style={{ fontSize: 26, lineHeight: 34, fontWeight: "700", color: "#fff", letterSpacing: -1 }}
               adjustsFontSizeToFit
+              minimumFontScale={0.7}
               numberOfLines={1}
             >
               {monthIncome.toLocaleString()}원

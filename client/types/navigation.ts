@@ -1,9 +1,10 @@
 export type RootStackParamList = {
   Main: undefined;
-  TripDetail: { tripId: string };
+  ProductDetail: { productId: string };
+  AssignDriver: { productId: string };
   DestinationDetail: { contentId: string };
   ThemeDestinations: { themeId: string };
-  CreateTripFromDestination: {
+  CreateProductFromDestination: {
     destination: string;
     destinationContentId?: string;
     thumbnail?: string;

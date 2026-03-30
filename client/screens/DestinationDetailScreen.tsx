@@ -204,13 +204,12 @@ export default function DestinationDetailScreen() {
             <SubCourseTimeline subCourses={destination.subCourses!} theme={theme} />
           </View>
         ) : null}
-
-        {user?.isDriver ? (
+        {user?.role === "creator" ? (
           <Pressable
             style={[styles.tripCard, { backgroundColor: theme.backgroundDefault }]}
             onPress={() => {
               const stops = destination.subCourses?.map((c) => ({ name: c.subname })) ?? [];
-              (navigation as any).navigate("CreateTripFromDestination", {
+              (navigation as any).navigate("CreateProductFromDestination", {
                 destination: destination.title,
                 destinationContentId: destination.contentId,
                 thumbnail: destination.thumbnail,
@@ -221,26 +220,26 @@ export default function DestinationDetailScreen() {
           >
             <View style={styles.tripCardHeader}>
               <View style={{ flex: 1 }}>
-                <ThemedText type="h4">이 코스로 운행 등록하기</ThemedText>
+                <ThemedText type="h4">이 코스로 상품 만들기</ThemedText>
                 <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
-                  도착지, 경유지, 설명이 자동으로 입력됩니다
+                  이용자 예약을 먼저 받고, 최소 인원 충족 시 기사 배정을 진행합니다
                 </ThemedText>
               </View>
               <View style={[styles.tripPriceBadge, { backgroundColor: theme.primary }]}>
-                <Feather name="plus" size={18} color="#FFFFFF" />
+                <Feather name="package" size={18} color="#FFFFFF" />
               </View>
             </View>
 
-            {destination.subCourses && destination.subCourses.length > 0 ? (
-              <View style={styles.tripStopsPreview}>
-                <View style={styles.tripStopsHeader}>
+            {destination.subCourses?.length ? (
+              <View style={[styles.tripInfoSection, { backgroundColor: theme.backgroundRoot }]}>
+                <View style={styles.tripInfoRow}>
                   <Feather name="navigation" size={14} color={theme.primary} />
                   <ThemedText type="small" style={{ color: theme.primary, marginLeft: 4, fontWeight: "600" }}>
                     경유지 {destination.subCourses.length}곳 자동 입력
                   </ThemedText>
                 </View>
                 <View style={styles.tripStopsList}>
-                  {destination.subCourses.map((course, index) => (
+                  {destination.subCourses.map((course) => (
                     <View key={course.subnum} style={styles.tripStopChip}>
                       <View style={[styles.tripStopDot, { backgroundColor: theme.primary }]}>
                         <ThemedText style={styles.tripStopDotText}>{course.subnum}</ThemedText>
@@ -255,72 +254,7 @@ export default function DestinationDetailScreen() {
             ) : null}
 
             <View style={[styles.bookButton, { backgroundColor: theme.primary }]}>
-              <ThemedText style={styles.bookButtonText}>운행 등록하기</ThemedText>
-              <Feather name="chevron-right" size={18} color="#FFFFFF" />
-            </View>
-          </Pressable>
-        ) : matchingTrip ? (
-          <Pressable
-            style={[styles.tripCard, { backgroundColor: theme.backgroundDefault }]}
-            onPress={() => navigation.navigate("TripDetail" as any, { tripId: matchingTrip.id })}
-          >
-            <View style={styles.tripCardHeader}>
-              <View style={{ flex: 1 }}>
-                <ThemedText type="h4">이 코스로 떠나는 운행</ThemedText>
-                <View style={styles.tripRouteRow}>
-                  <Feather name="map-pin" size={14} color={theme.primary} />
-                  <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: Spacing.xs }}>
-                    {matchingTrip.departure} → {matchingTrip.destination}
-                  </ThemedText>
-                </View>
-              </View>
-              <View style={[styles.tripPriceBadge, { backgroundColor: theme.primary }]}>
-                <ThemedText style={styles.tripPriceText}>
-                  {matchingTrip.pricePerPerson.toLocaleString()}원
-                </ThemedText>
-              </View>
-            </View>
-
-            <View style={styles.tripInfoRow}>
-              <View style={styles.tripInfoItem}>
-                <Feather name="users" size={14} color={theme.textSecondary} />
-                <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: 4 }}>
-                  {matchingTrip.currentPassengers}/{matchingTrip.maxPassengers}명
-                </ThemedText>
-              </View>
-              <View style={styles.tripInfoItem}>
-                <Feather name="user-check" size={14} color={theme.textSecondary} />
-                <ThemedText type="small" style={{ color: theme.textSecondary, marginLeft: 4 }}>
-                  최소 {matchingTrip.minPassengers}명
-                </ThemedText>
-              </View>
-            </View>
-
-            {matchingTrip.stops && matchingTrip.stops.length > 0 ? (
-              <View style={styles.tripStopsPreview}>
-                <View style={styles.tripStopsHeader}>
-                  <Feather name="navigation" size={14} color={theme.primary} />
-                  <ThemedText type="small" style={{ color: theme.primary, marginLeft: 4, fontWeight: "600" }}>
-                    경유지 {matchingTrip.stops.length}곳
-                  </ThemedText>
-                </View>
-                <View style={styles.tripStopsList}>
-                  {matchingTrip.stops.map((stop, index) => (
-                    <View key={stop.id || index} style={styles.tripStopChip}>
-                      <View style={[styles.tripStopDot, { backgroundColor: theme.primary }]}>
-                        <ThemedText style={styles.tripStopDotText}>{stop.stopOrder + 1}</ThemedText>
-                      </View>
-                      <ThemedText type="small" numberOfLines={1} style={{ flex: 1 }}>
-                        {stop.name}
-                      </ThemedText>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-
-            <View style={[styles.bookButton, { backgroundColor: theme.primary }]}>
-              <ThemedText style={styles.bookButtonText}>예약하기</ThemedText>
+              <ThemedText style={styles.bookButtonText}>상품 만들기</ThemedText>
               <Feather name="chevron-right" size={18} color="#FFFFFF" />
             </View>
           </Pressable>

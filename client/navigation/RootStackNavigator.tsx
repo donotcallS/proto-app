@@ -1,8 +1,9 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
-import TripDetailScreen from "@/screens/TripDetailScreen";
-import CreateTripScreen from "@/screens/CreateTripScreen";
+import ProductDetailScreen from "@/screens/ProductDetailScreen";
+import AssignDriverScreen from "@/screens/AssignDriverScreen";
+import CreateProductScreen from "@/screens/CreateProductScreen";
 import LoginScreen from "@/screens/LoginScreen";
 import DestinationDetailScreen from "@/screens/DestinationDetailScreen";
 import ThemeDestinationsScreen from "@/screens/ThemeDestinationsScreen";
@@ -41,38 +42,31 @@ export default function RootStackNavigator() {
     <Stack.Navigator screenOptions={screenOptions}>
       {user ? (
         <>
+          <Stack.Screen name="Main" component={MainTabNavigator} options={{ headerShown: false }} />
           <Stack.Screen
-            name="Main"
-            component={MainTabNavigator}
-            options={{ headerShown: false }}
+            name="ProductDetail"
+            component={ProductDetailScreen}
+            options={{ headerTitle: "상품 상세" }}
           />
           <Stack.Screen
-            name="TripDetail"
-            component={TripDetailScreen}
-            options={{
-              headerTitle: "여행 상세",
-            }}
+            name="AssignDriver"
+            component={AssignDriverScreen}
+            options={{ headerTitle: "기사 배정" }}
           />
           <Stack.Screen
             name="DestinationDetail"
             component={DestinationDetailScreen}
-            options={{
-              headerTitle: "여행지 정보",
-            }}
+            options={{ headerTitle: "여행지 정보" }}
           />
           <Stack.Screen
             name="ThemeDestinations"
             component={ThemeDestinationsScreen}
-            options={{
-              headerTitle: "테마별 여행지",
-            }}
+            options={{ headerTitle: "테마별 여행지" }}
           />
           <Stack.Screen
-            name="CreateTripFromDestination"
-            component={CreateTripScreen}
-            options={{
-              headerTitle: "운행 등록",
-            }}
+            name="CreateProductFromDestination"
+            component={CreateProductScreen}
+            options={{ headerTitle: "상품 등록" }}
           />
           <Stack.Screen
             name="DriverPassengers"
@@ -83,11 +77,7 @@ export default function RootStackNavigator() {
           />
         </>
       ) : (
-        <Stack.Screen
-          name="Login"
-          component={LoginScreen}
-          options={{ headerShown: false }}
-        />
+        <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
       )}
     </Stack.Navigator>
   );

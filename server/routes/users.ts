@@ -4,38 +4,26 @@ import { insertUserSchema } from "@shared/schema";
 
 const router = Router();
 
-router.post("/", async (req, res) => {
+router.get("/drivers", async (_req, res) => {
   try {
-    const parsed = insertUserSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ 
-        success: false, 
-        error: "Invalid user data",
-        details: parsed.error.issues 
-      });
-    }
-
-    const VALID_ROLES = ["traveler", "driver", "creator"];
-    const incomingRole = parsed.data.role as string | undefined;
-    if (incomingRole && !VALID_ROLES.includes(incomingRole)) {
-      return res.status(400).json({ success: false, error: "Invalid role. Must be traveler, driver, or creator" });
-    }
-
-    const existingUser = await storage.getUserByUsername(parsed.data.username);
-    if (existingUser) {
-      if (incomingRole && incomingRole !== existingUser.role) {
-        const isDriver = incomingRole === "driver";
-        const updated = await storage.updateUserRole(existingUser.id, incomingRole, isDriver);
-        return res.json({ success: true, data: updated ?? existingUser });
-      }
-      return res.json({ success: true, data: existingUser });
-    }
-
-    const user = await storage.createUser(parsed.data);
-    res.status(201).json({ success: true, data: user });
+    const drivers = await storage.getDriverUsers();
+    res.json({ success: true, data: drivers });
   } catch (error) {
-    console.error("Failed to create user:", error);
-    res.status(500).json({ success: false, error: "Failed to create user" });
+    console.error("Failed to get drivers:", error);
+    res.status(500).json({ success: false, error: "Failed to get drivers" });
+  }
+});
+
+router.get("/username/:username", async (req, res) => {
+  try {
+    const user = await storage.getUserByUsername(req.params.username);
+    if (!user) {
+      return res.status(404).json({ success: false, error: "User not found" });
+    }
+    res.json({ success: true, data: user });
+  } catch (error) {
+    console.error("Failed to get user by username:", error);
+    res.status(500).json({ success: false, error: "Failed to get user" });
   }
 });
 
@@ -52,34 +40,61 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-router.get("/username/:username", async (req, res) => {
+router.post("/", async (req, res) => {
   try {
-    const user = await storage.getUserByUsername(req.params.username);
-    if (!user) {
-      return res.status(404).json({ success: false, error: "User not found" });
+    const parsed = insertUserSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid user data",
+        details: parsed.error.issues,
+      });
     }
-    res.json({ success: true, data: user });
+
+    const existing = await storage.getUserByUsername(parsed.data.username);
+    if (existing) {
+      const updated = await storage.updateUserRole(
+        existing.id,
+        parsed.data.role ?? existing.role ?? "traveler",
+        parsed.data.isDriver ?? existing.isDriver ?? false
+      );
+      return res.json({ success: true, data: updated ?? existing });
+    }
+
+    const user = await storage.createUser(parsed.data);
+    res.status(201).json({ success: true, data: user });
   } catch (error) {
-    console.error("Failed to get user:", error);
-    res.status(500).json({ success: false, error: "Failed to get user" });
+    console.error("Failed to create user:", error);
+    res.status(500).json({ success: false, error: "Failed to create user" });
   }
 });
 
-router.patch("/:id/driver", async (req, res) => {
+router.patch("/:id/driver-status", async (req, res) => {
   try {
     const { isDriver } = req.body;
-    if (typeof isDriver !== "boolean") {
-      return res.status(400).json({ success: false, error: "isDriver must be a boolean" });
-    }
-
-    const user = await storage.updateUserDriverStatus(req.params.id, isDriver);
+    const user = await storage.updateUserDriverStatus(req.params.id, !!isDriver);
     if (!user) {
       return res.status(404).json({ success: false, error: "User not found" });
     }
     res.json({ success: true, data: user });
   } catch (error) {
-    console.error("Failed to update user:", error);
-    res.status(500).json({ success: false, error: "Failed to update user" });
+    console.error("Failed to update driver status:", error);
+    res.status(500).json({ success: false, error: "Failed to update driver status" });
+  }
+});
+
+router.patch("/:id/role", async (req, res) => {
+  try {
+    const { role, isDriver } = req.body;
+    const user = await storage.updateUserRole(req.params.id, role, !!isDriver);
+    if (!user) {
+      return res.status(404).json({ success: false, error: "User not found" });
+    }
+    res.json({ success: true, data: user });
+  } catch (error) {
+    console.error("Failed to update role:", error);
+    res.status(500).json({ success: false, error: "Failed to update role" });
   }
 });
 

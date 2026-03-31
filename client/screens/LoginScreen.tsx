@@ -5,6 +5,7 @@ import {
   TextInput,
   Image,
   Pressable,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
@@ -16,12 +17,12 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { useTheme } from "@/hooks/useTheme";
 import { useUser } from "@/context/UserContext";
 
-type Role = 'traveler' | 'driver' | 'creator';
+type Role = "traveler" | "driver" | "creator";
 
 const ROLES: { key: Role; label: string; sub: string }[] = [
-  { key: 'traveler', label: '여행객', sub: '여행 검색 · 예약' },
-  { key: 'driver', label: '버스 기사', sub: '운행 등록 · 관리' },
-  { key: 'creator', label: '여행 크리에이터', sub: '여행 코스 기획 · 상품 등록' },
+  { key: "traveler", label: "여행객", sub: "여행 검색 · 예약" },
+  { key: "driver", label: "버스 기사", sub: "운행 등록 · 관리" },
+  { key: "creator", label: "여행 크리에이터", sub: "여행 코스 기획 · 상품 등록" },
 ];
 
 export default function LoginScreen() {
@@ -29,16 +30,23 @@ export default function LoginScreen() {
   const { theme } = useTheme();
   const { login } = useUser();
   const [name, setName] = useState("");
-  const [role, setRole] = useState<Role>('traveler');
+  const [role, setRole] = useState<Role>("traveler");
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = async () => {
-    if (!name.trim()) return;
-    setIsLoading(true);
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await login(name.trim(), role);
-    setIsLoading(false);
-  };
+ const handleLogin = async () => {
+   if (!name.trim()) return;
+
+   try {
+     setIsLoading(true);
+     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+     await login(name.trim(), role);
+   } catch (error) {
+     console.error("로그인 실패:", error);
+     alert("로그인 실패: 서버 연결 또는 사용자 생성 중 오류가 발생했습니다.");
+   } finally {
+     setIsLoading(false);
+   }
+ };
 
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing["4xl"] }]}>

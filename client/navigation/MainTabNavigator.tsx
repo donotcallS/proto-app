@@ -1,8 +1,7 @@
 import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
-import { BlurView } from "expo-blur";
-import { Platform, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
 import HomeStackNavigator from "@/navigation/HomeStackNavigator";
 import SearchStackNavigator from "@/navigation/SearchStackNavigator";
@@ -19,33 +18,40 @@ import { useUser } from "@/context/UserContext";
 
 const Tab = createBottomTabNavigator();
 
-function TabBarBackground({ isDark }: { isDark: boolean }) {
-  if (Platform.OS !== "ios") return null;
-  return (
-    <BlurView
-      intensity={100}
-      tint={isDark ? "dark" : "light"}
-      style={StyleSheet.absoluteFill}
-    />
-  );
-}
-
 function useTabOptions() {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
+
   return {
-    tabBarActiveTintColor: theme.tabIconSelected,
-    tabBarInactiveTintColor: theme.tabIconDefault,
-    tabBarStyle: {
-      position: "absolute" as const,
-      backgroundColor: Platform.select({
-        ios: "transparent",
-        android: theme.backgroundRoot,
-      }),
-      borderTopWidth: 0,
-      elevation: 0,
-    },
-    tabBarBackground: () => <TabBarBackground isDark={isDark} />,
     headerShown: false,
+
+    tabBarActiveTintColor: theme.primary,
+    tabBarInactiveTintColor: theme.textSecondary,
+
+    tabBarStyle: {
+      backgroundColor: "#ffffff",
+      borderTopWidth: 1,
+      borderTopColor: "#e5e7eb",
+      height: 64,
+      paddingTop: 8,
+      paddingBottom: 8,
+      elevation: 12,
+      shadowColor: "#000",
+      shadowOpacity: 0.06,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: -2 },
+    },
+
+    tabBarLabelStyle: {
+      fontSize: 11,
+      fontWeight: "600" as const,
+      marginBottom: 2,
+    },
+
+    tabBarIconStyle: {
+      marginTop: 2,
+    },
+
+    tabBarHideOnKeyboard: true,
   };
 }
 

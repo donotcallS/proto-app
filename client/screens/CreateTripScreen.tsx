@@ -79,8 +79,8 @@ export default function CreateTripScreen() {
 
     try {
       await tripApi.create({
-        driverId: user.id,
-        driverName: user.name,
+        creatorId: user.id,
+        creatorName: user.name,
         departure: departure.trim(),
         destination: destination.trim(),
         destinationContentId: destinationContentId,

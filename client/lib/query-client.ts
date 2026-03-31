@@ -1,19 +1,13 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
-/**
- * Gets the base URL for the Express API server (e.g., "http://localhost:3000")
- * @returns {string} The API base URL
- */
 export function getApiUrl(): string {
-  let host = process.env.EXPO_PUBLIC_DOMAIN;
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL;
 
-  if (!host) {
-    throw new Error("EXPO_PUBLIC_DOMAIN is not set");
+  if (!apiUrl) {
+    throw new Error("EXPO_PUBLIC_API_URL is not set");
   }
 
-  let url = new URL(`https://${host}`);
-
-  return url.href;
+  return apiUrl.endsWith("/") ? apiUrl : `${apiUrl}/`;
 }
 
 async function throwIfResNotOk(res: Response) {
@@ -26,7 +20,7 @@ async function throwIfResNotOk(res: Response) {
 export async function apiRequest(
   method: string,
   route: string,
-  data?: unknown | undefined,
+  data?: unknown,
 ): Promise<Response> {
   const baseUrl = getApiUrl();
   const url = new URL(route, baseUrl);
@@ -43,6 +37,7 @@ export async function apiRequest(
 }
 
 type UnauthorizedBehavior = "returnNull" | "throw";
+
 export const getQueryFn: <T>(options: {
   on401: UnauthorizedBehavior;
 }) => QueryFunction<T> =

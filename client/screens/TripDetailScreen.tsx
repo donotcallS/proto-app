@@ -221,6 +221,7 @@ export default function TripDetailScreen() {
   const seatsLeft = trip.maxPassengers - trip.currentPassengers;
   const progress = trip.currentPassengers / trip.minPassengers;
   const isConfirmed = trip.status === "confirmed";
+  const isPendingDriver = trip.status === "confirmed_pending_driver";
   const isOwnTrip = user?.id === trip.driverId;
   const isBooking = bookMutation.isPending || cancelMutation.isPending;
   const hasStops = trip.stops && trip.stops.length > 0;
@@ -286,11 +287,15 @@ export default function TripDetailScreen() {
             <ThemedText
               type="small"
               style={{
-                color: isConfirmed ? Colors.light.success : Colors.light.warning,
+                color: isConfirmed
+                  ? Colors.light.success
+                  : isPendingDriver
+                    ? "#8E44AD"
+                    : Colors.light.warning,
                 fontWeight: "600",
               }}
             >
-              {isConfirmed ? "출발 확정" : "모집중"}
+              {isConfirmed ? "출발 확정" : isPendingDriver ? "기사 배정 대기" : "모집중"}
             </ThemedText>
           </View>
         </View>
@@ -320,7 +325,9 @@ export default function TripDetailScreen() {
               <ThemedText type="small" style={{ color: theme.textSecondary }}>
                 기사님
               </ThemedText>
-              <ThemedText type="body">{trip.driverName}</ThemedText>
+              <ThemedText type="body">
+                {trip.driverName || "아직 배정되지 않음"}
+              </ThemedText>
             </View>
           </View>
         </View>

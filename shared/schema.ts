@@ -19,8 +19,13 @@ export const trips = pgTable("trips", {
   id: varchar("id", { length: 50 })
     .primaryKey()
     .default(sql`gen_random_uuid()::text`),
-  driverId: varchar("driver_id", { length: 50 }).notNull().references(() => users.id, { onDelete: "cascade" }),
-  driverName: varchar("driver_name", { length: 100 }).notNull(),
+
+  creatorId: varchar("creator_id", { length: 50 }).references(() => users.id, { onDelete: "set null" }),
+  creatorName: varchar("creator_name", { length: 100 }),
+
+  driverId: varchar("driver_id", { length: 50 }).references(() => users.id, { onDelete: "set null" }),
+  driverName: varchar("driver_name", { length: 100 }),
+
   departure: varchar("departure", { length: 100 }).notNull(),
   destination: varchar("destination", { length: 100 }).notNull(),
   destinationContentId: varchar("destination_content_id", { length: 50 }),
@@ -31,7 +36,10 @@ export const trips = pgTable("trips", {
   currentPassengers: integer("current_passengers").notNull().default(0),
   pricePerPerson: integer("price_per_person").notNull(),
   description: text("description"),
-  status: varchar("status", { length: 20 }).default("recruiting"),
+
+  // recruiting -> confirmed_pending_driver -> confirmed -> completed / cancelled
+  status: varchar("status", { length: 30 }).default("recruiting"),
+
   createdAt: timestamp("created_at").defaultNow(),
 });
 

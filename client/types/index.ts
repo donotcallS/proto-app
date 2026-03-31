@@ -4,7 +4,7 @@ export interface User {
   name: string;
   phone?: string;
   isDriver: boolean;
-  role: 'traveler' | 'driver' | 'creator';
+  role: "traveler" | "driver" | "creator";
   createdAt: string;
 }
 
@@ -17,10 +17,19 @@ export interface TripStop {
   thumbnail?: string;
 }
 
+export type TripStatus =
+  | "recruiting"
+  | "confirmed_pending_driver"
+  | "confirmed"
+  | "cancelled"
+  | "completed";
+
 export interface Trip {
   id: string;
-  driverId: string;
-  driverName: string;
+  creatorId?: string;
+  creatorName?: string;
+  driverId?: string;
+  driverName?: string;
   departure: string;
   destination: string;
   destinationContentId?: string;
@@ -31,7 +40,7 @@ export interface Trip {
   maxPassengers: number;
   currentPassengers: number;
   description?: string;
-  status: "recruiting" | "confirmed" | "cancelled" | "completed";
+  status: TripStatus;
   createdAt: string;
   stops?: TripStop[];
 }
@@ -50,8 +59,8 @@ export interface Booking {
 }
 
 export interface CreateTripInput {
-  driverId: string;
-  driverName: string;
+  creatorId: string;
+  creatorName: string;
   departure: string;
   destination: string;
   destinationContentId?: string;

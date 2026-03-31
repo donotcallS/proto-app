@@ -8,8 +8,8 @@ interface ApiResponse<T> {
 }
 
 export const userApi = {
-  async createOrLogin(username: string, name: string, role: 'traveler' | 'driver' | 'creator'): Promise<User> {
-    const isDriver = role === 'driver';
+  async createOrLogin(username: string, name: string, role: "traveler" | "driver" | "creator"): Promise<User> {
+    const isDriver = role === "driver";
     const res = await apiRequest("POST", "/api/users", { username, name, isDriver, role });
     const json: ApiResponse<User> = await res.json();
     if (!json.success || !json.data) throw new Error(json.error || "Failed to create user");
@@ -75,10 +75,31 @@ export const tripApi = {
     return json.data || [];
   },
 
+  async getByCreator(creatorId: string): Promise<Trip[]> {
+    const baseUrl = getApiUrl();
+    const res = await fetch(new URL(`/api/trips/creator/${creatorId}`, baseUrl), { credentials: "include" });
+    const json: ApiResponse<Trip[]> = await res.json();
+    return json.data || [];
+  },
+
+  async getAvailableDrivers(): Promise<User[]> {
+    const baseUrl = getApiUrl();
+    const res = await fetch(new URL(`/api/trips/drivers/available`, baseUrl), { credentials: "include" });
+    const json: ApiResponse<User[]> = await res.json();
+    return json.data || [];
+  },
+
   async create(input: CreateTripInput): Promise<Trip> {
     const res = await apiRequest("POST", "/api/trips", input);
     const json: ApiResponse<Trip> = await res.json();
     if (!json.success || !json.data) throw new Error(json.error || "Failed to create trip");
+    return json.data;
+  },
+
+  async assignDriver(tripId: string, driverId: string): Promise<Trip> {
+    const res = await apiRequest("PATCH", `/api/trips/${tripId}/assign-driver`, { driverId });
+    const json: ApiResponse<Trip> = await res.json();
+    if (!json.success || !json.data) throw new Error(json.error || "Failed to assign driver");
     return json.data;
   },
 };

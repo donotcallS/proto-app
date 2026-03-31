@@ -172,6 +172,13 @@ function configureExpoAndLanding(app: express.Application) {
   const landingPageTemplate = fs.readFileSync(templatePath, "utf-8");
   const appName = getAppName();
 
+  const adminTemplatePath = path.resolve(
+    process.cwd(),
+    "server",
+    "templates",
+    "admin-dashboard.html",
+  );
+
   const webDistPath = path.resolve(process.cwd(), "web-dist");
   const hasWebDist = fs.existsSync(webDistPath);
   const webIndexPath = path.join(webDistPath, "index.html");
@@ -184,6 +191,15 @@ function configureExpoAndLanding(app: express.Application) {
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.path.startsWith("/api")) {
       return next();
+    }
+
+    if (req.path === "/admin") {
+      if (!fs.existsSync(adminTemplatePath)) {
+        return res.status(404).send("Admin dashboard template not found");
+      }
+
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.sendFile(adminTemplatePath);
     }
 
     if (req.path !== "/" && req.path !== "/manifest") {

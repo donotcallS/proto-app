@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>소풍버스 관리자 대시보드</title>
+    <style>
+        :root {
+          --bg: #f5f7fb;
+          --panel: #ffffff;
+          --line: #e6ebf2;
+          --text: #1f2937;
+          --muted: #6b7280;
+          --blue: #2563eb;
+          --blue-soft: #eff6ff;
+          --green: #16a34a;
+          --green-soft: #f0fdf4;
+          --amber: #d97706;
+          --amber-soft: #fffbeb;
+          --red: #dc2626;
+          --red-soft: #fef2f2;
+          --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+          --radius: 18px;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+          margin: 0;
+          font-family: Inter, Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          background: var(--bg);
+          color: var(--text);
+        }
+
+        .layout {
+          display: grid;
+          grid-template-columns: 320px 1fr;
+          min-height: 100vh;
+        }
+
+        .sidebar {
+          background: #0f172a;
+          color: white;
+          padding: 28px 20px;
+        }
+
+        .brand {
+          font-size: 24px;
+          font-weight: 800;
+          margin-bottom: 10px;
+        }
+
+        .subtitle {
+          color: rgba(255,255,255,0.7);
+          font-size: 14px;
+          line-height: 1.5;
+          margin-bottom: 28px;
+        }
+
+        .nav-title {
+          font-size: 12px;
+          text-transform: uppercase;
+          letter-spacing: 0.08em;
+          color: rgba(255,255,255,0.45);
+          margin: 22px 0 10px;
+        }
+
+        .nav-item {
+          display: block;
+          width: 100%;
+          border: 0;
+          background: transparent;
+          color: white;
+          text-align: left;
+          border-radius: 12px;
+          padding: 12px 14px;
+          margin-bottom: 8px;
+          cursor: pointer;
+          font-size: 15px;
+        }
+
+        .nav-item.active,
+        .nav-item:hover { background: rgba(255,255,255,0.09); }
+
+        .main {
+          padding: 28px;
+          display: grid;
+          gap: 20px;
+        }
+
+        .topbar {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 16px;
+        }
+
+        .page-title {
+          font-size: 28px;
+          font-weight: 800;
+          margin: 0;
+        }
+
+        .page-desc {
+          font-size: 14px;
+          color: var(--muted);
+          margin-top: 6px;
+        }
+
+        .top-actions {
+          display: flex;
+          gap: 10px;
+          align-items: center;
+        }
+
+        .button {
+          border: 0;
+          border-radius: 12px;
+          padding: 12px 16px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .button.primary { background: var(--blue); color: white; }
+        .button.secondary { background: white; color: var(--text); border: 1px solid var(--line); }
+        .button.success { background: var(--green); color: white; }
+        .button.warning { background: var(--amber); color: white; }
+        .button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        .stats {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 16px;
+        }
+
+        .card {
+          background: var(--panel);
+          border: 1px solid var(--line);
+          border-radius: var(--radius);
+          box-shadow: var(--shadow);
+        }
+
+        .stat-card {
+          padding: 18px;
+        }
+
+        .stat-label {
+          font-size: 13px;
+          color: var(--muted);
+          margin-bottom: 10px;
+        }
+
+        .stat-value {
+          font-size: 30px;
+          font-weight: 800;
+        }
+
+        .stat-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          border-radius: 999px;
+          font-size: 12px;
+          padding: 7px 10px;
+          font-weight: 700;
+          margin-top: 14px;
+        }
+
+        .chip-blue { background: var(--blue-soft); color: var(--blue); }
+        .chip-green { background: var(--green-soft); color: var(--green); }
+        .chip-amber { background: var(--amber-soft); color: var(--amber); }
+        .chip-red { background: var(--red-soft); color: var(--red); }
+
+        .content-grid {
+          display: grid;
+          grid-template-columns: 1.3fr 0.9fr;
+          gap: 20px;
+        }
+
+        .panel-header {
+          padding: 18px 20px;
+          border-bottom: 1px solid var(--line);
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .panel-title {
+          font-size: 18px;
+          font-weight: 800;
+          margin: 0;
+        }
+
+        .panel-subtitle {
+          font-size: 13px;
+          color: var(--muted);
+          margin-top: 4px;
+        }
+
+        .panel-body { padding: 18px 20px 20px; }
+
+        .filters {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .input, .select {
+          border: 1px solid var(--line);
+          border-radius: 12px;
+          background: white;
+          color: var(--text);
+          padding: 12px 14px;
+          width: 100%;
+          font-size: 14px;
+        }
+
+        .table-wrap { overflow: auto; }
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+        }
+
+        th, td {
+          text-align: left;
+          padding: 14px 10px;
+          border-bottom: 1px solid var(--line);
+          font-size: 14px;
+          vertical-align: top;
+        }
+
+        th {
+          color: var(--muted);
+          font-size: 12px;
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
+        }
+
+        .status-badge {
+          display: inline-flex;
+          align-items: center;
+          border-radius: 999px;
+          padding: 6px 10px;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .status-recruiting { background: var(--blue-soft); color: var(--blue); }
+        .status-confirmed_pending_driver { background: var(--amber-soft); color: var(--amber); }
+        .status-confirmed { background: var(--green-soft); color: var(--green); }
+        .status-completed { background: #f3f4f6; color: #374151; }
+        .status-cancelled { background: var(--red-soft); color: var(--red); }
+
+        .trip-name {
+          font-weight: 800;
+          margin-bottom: 6px;
+        }
+
+        .trip-meta {
+          color: var(--muted);
+          font-size: 13px;
+          line-height: 1.45;
+        }
+
+        .action-row {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .link-btn {
+          background: transparent;
+          color: var(--blue);
+          border: 0;
+          padding: 0;
+          cursor: pointer;
+          font-weight: 700;
+        }
+
+        .detail-stack { display: grid; gap: 14px; }
+
+        .detail-box {
+          border: 1px solid var(--line);
+          border-radius: 14px;
+          padding: 16px;
+          background: #fcfdff;
+        }
+
+        .detail-label {
+          font-size: 12px;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          color: var(--muted);
+          margin-bottom: 8px;
+        }
+
+        .detail-value {
+          font-size: 15px;
+          line-height: 1.55;
+        }
+
+        .driver-list {
+          display: grid;
+          gap: 12px;
+        }
+
+        .driver-item {
+          border: 1px solid var(--line);
+          border-radius: 14px;
+          padding: 14px;
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          align-items: center;
+        }
+
+        .driver-name { font-weight: 800; margin-bottom: 6px; }
+        .driver-meta { font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+        .empty {
+          padding: 40px 20px;
+          text-align: center;
+          color: var(--muted);
+        }
+
+        .toast {
+          position: fixed;
+          right: 24px;
+          bottom: 24px;
+          background: #111827;
+          color: white;
+          padding: 14px 16px;
+          border-radius: 14px;
+          box-shadow: var(--shadow);
+          display: none;
+        }
+
+        @media (max-width: 1200px) {
+          .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .content-grid { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 900px) {
+          .layout { grid-template-columns: 1fr; }
+          .sidebar { display: none; }
+          .main { padding: 16px; }
+          .stats { grid-template-columns: 1fr; }
+          .topbar { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="brand">소풍버스 Admin</div>
+        <div class="subtitle">배차, 예약, 기사 상태를 한 화면에서 관리하는 운영자용 웹 대시보드 MVP</div>
+
+        <div class="nav-title">운영 메뉴</div>
+        <button class="nav-item active">배차 관리</button>
+        <button class="nav-item">운행 현황</button>
+        <button class="nav-item">예약/탑승자</button>
+        <button class="nav-item">기사 목록</button>
+    </aside>
+
+    <main class="main">
+        <section class="topbar">
+            <div>
+                <h1 class="page-title">배차 관리 대시보드</h1>
+                <div class="page-desc">최소인원 충족 상품을 확인하고 기사 배정을 처리하는 관리자용 화면</div>
+            </div>
+            <div class="top-actions">
+                <button class="button secondary" id="refreshButton">새로고침</button>
+            </div>
+        </section>
+
+        <section class="stats" id="statsSection"></section>
+
+        <section class="content-grid">
+            <div class="card">
+                <div class="panel-header">
+                    <div>
+                        <h2 class="panel-title">배차 대상 상품</h2>
+                        <div class="panel-subtitle">confirmed_pending_driver 상태 상품을 우선 처리</div>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div class="filters" style="margin-bottom:16px;">
+                        <input class="input" id="searchInput" placeholder="출발지, 목적지, 크리에이터명 검색" />
+                        <select class="select" id="statusFilter" style="max-width:220px;">
+                            <option value="all">전체 상태</option>
+                            <option value="confirmed_pending_driver">배차 필요</option>
+                            <option value="recruiting">모집중</option>
+                            <option value="confirmed">배차 완료</option>
+                            <option value="completed">운행 완료</option>
+                            <option value="cancelled">취소</option>
+                        </select>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>상품</th>
+                                <th>인원</th>
+                                <th>상태</th>
+                                <th>기사</th>
+                                <th>작업</th>
+                            </tr>
+                            </thead>
+                            <tbody id="tripTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="panel-header">
+                    <div>
+                        <h2 class="panel-title">상세 / 기사 배정</h2>
+                        <div class="panel-subtitle">왼쪽 표에서 상품을 선택하면 상세가 표시됨</div>
+                    </div>
+                </div>
+                <div class="panel-body" id="detailPanel">
+                    <div class="empty">상품을 선택하면 배차 상세와 기사 후보가 여기 표시됩니다.</div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    const state = {
+      trips: [],
+      drivers: [],
+      selectedTripId: null,
+      tripBookings: {},
+    };
+
+    const tripTableBody = document.getElementById('tripTableBody');
+    const statsSection = document.getElementById('statsSection');
+    const detailPanel = document.getElementById('detailPanel');
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+    const refreshButton = document.getElementById('refreshButton');
+    const toast = document.getElementById('toast');
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.style.display = 'block';
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => {
+        toast.style.display = 'none';
+      }, 2200);
+    }
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat('ko-KR').format(value || 0) + '원';
+    }
+
+    function formatDate(value) {
+      if (!value) return '-';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleString('ko-KR', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function statusLabel(status) {
+      switch (status) {
+        case 'recruiting': return '모집중';
+        case 'confirmed_pending_driver': return '배차 필요';
+        case 'confirmed': return '배차 완료';
+        case 'completed': return '운행 완료';
+        case 'cancelled': return '취소';
+        default: return status;
+      }
+    }
+
+    function getFilteredTrips() {
+      const q = searchInput.value.trim().toLowerCase();
+      const status = statusFilter.value;
+      return state.trips.filter((trip) => {
+        const matchesStatus = status === 'all' || trip.status === status;
+        const haystack = [trip.departure, trip.destination, trip.creatorName, trip.driverName]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        const matchesSearch = !q || haystack.includes(q);
+        return matchesStatus && matchesSearch;
+      });
+    }
+
+    function renderStats() {
+      const trips = state.trips;
+      const recruiting = trips.filter(t => t.status === 'recruiting').length;
+      const pending = trips.filter(t => t.status === 'confirmed_pending_driver').length;
+      const confirmed = trips.filter(t => t.status === 'confirmed').length;
+      const completed = trips.filter(t => t.status === 'completed').length;
+
+      statsSection.innerHTML = `
+        <div class="card stat-card">
+          <div class="stat-label">전체 상품</div>
+          <div class="stat-value">${trips.length}</div>
+          <div class="stat-chip chip-blue">현재 등록 상품 수</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">배차 필요</div>
+          <div class="stat-value">${pending}</div>
+          <div class="stat-chip chip-amber">최소인원 충족 / 기사 미배정</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">모집중</div>
+          <div class="stat-value">${recruiting}</div>
+          <div class="stat-chip chip-blue">최소인원 미충족 포함</div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-label">배차 완료 / 운행 완료</div>
+          <div class="stat-value">${confirmed + completed}</div>
+          <div class="stat-chip chip-green">배정된 운행 수</div>
+        </div>
+      `;
+    }
+
+    function renderTripTable() {
+      const trips = getFilteredTrips();
+
+      if (!trips.length) {
+        tripTableBody.innerHTML = '<tr><td colspan="5"><div class="empty">표시할 상품이 없습니다.</div></td></tr>';
+        return;
+      }
+
+      tripTableBody.innerHTML = trips.map((trip) => `
+        <tr>
+          <td>
+            <div class="trip-name">${trip.departure} → ${trip.destination}</div>
+            <div class="trip-meta">
+              출발: ${formatDate(trip.departureDate)}<br />
+              크리에이터: ${trip.creatorName || '-'}
+            </div>
+          </td>
+          <td>
+            <div style="font-weight:800;">${trip.currentPassengers || 0} / ${trip.minPassengers}</div>
+            <div class="trip-meta">최소 ${trip.minPassengers}명 · 최대 ${trip.maxPassengers}명</div>
+          </td>
+          <td>
+            <span class="status-badge status-${trip.status}">${statusLabel(trip.status)}</span>
+          </td>
+          <td>
+            <div style="font-weight:700;">${trip.driverName || '미배정'}</div>
+          </td>
+          <td>
+            <div class="action-row">
+              <button class="link-btn" onclick="selectTrip('${trip.id}')">상세보기</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function sortDriversForTrip(drivers, trip) {
+      return [...drivers].sort((a, b) => {
+        const aExact = a.name && trip.departure && a.name.includes(trip.departure) ? 1 : 0;
+        const bExact = b.name && trip.departure && b.name.includes(trip.departure) ? 1 : 0;
+        if (aExact !== bExact) return bExact - aExact;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
+    }
+
+    async function loadTripBookings(tripId) {
+      if (state.tripBookings[tripId]) return state.tripBookings[tripId];
+      const res = await fetch(`/api/bookings/trip/${tripId}`);
+      const json = await res.json();
+      state.tripBookings[tripId] = json.data || [];
+      return state.tripBookings[tripId];
+    }
+
+    async function renderDetailPanel() {
+      const trip = state.trips.find((item) => item.id === state.selectedTripId);
+      if (!trip) {
+        detailPanel.innerHTML = '<div class="empty">상품을 선택하면 배차 상세와 기사 후보가 여기 표시됩니다.</div>';
+        return;
+      }
+
+      detailPanel.innerHTML = '<div class="empty">상세 정보를 불러오는 중...</div>';
+      const bookings = await loadTripBookings(trip.id);
+      const candidateDrivers = sortDriversForTrip(state.drivers, trip);
+
+      const passengerRows = bookings.length
+        ? bookings.map((booking) => `
+            <div class="detail-box">
+              <div class="detail-label">예약자</div>
+              <div class="detail-value">
+                ${booking.userName} · ${booking.seats}석<br />
+                ${booking.userPhone || '전화번호 없음'}
+              </div>
+            </div>
+          `).join('')
+        : '<div class="detail-box"><div class="detail-label">예약자</div><div class="detail-value">아직 예약자가 없습니다.</div></div>';
+
+      const driverRows = candidateDrivers.length
+        ? candidateDrivers.map((driver) => `
+            <div class="driver-item">
+              <div>
+                <div class="driver-name">${driver.name}</div>
+                <div class="driver-meta">
+                  아이디: ${driver.username}<br />
+                  역할: ${driver.role || '-'}
+                </div>
+              </div>
+              <div>
+                <button
+                  class="button ${trip.status === 'confirmed_pending_driver' ? 'success' : 'secondary'}"
+                  onclick="assignDriver('${trip.id}', '${driver.id}')"
+                  ${trip.status !== 'confirmed_pending_driver' ? 'disabled' : ''}
+                >배정</button>
+              </div>
+            </div>
+          `).join('')
+        : '<div class="detail-box"><div class="detail-label">기사 후보</div><div class="detail-value">등록된 기사 계정이 없습니다.</div></div>';
+
+      detailPanel.innerHTML = `
+        <div class="detail-stack">
+          <div class="detail-box">
+            <div class="detail-label">상품 요약</div>
+            <div class="detail-value">
+              <strong>${trip.departure} → ${trip.destination}</strong><br />
+              출발일시: ${formatDate(trip.departureDate)}<br />
+              크리에이터: ${trip.creatorName || '-'}<br />
+              요금: ${formatCurrency(trip.pricePerPerson)} / 인<br />
+              상태: ${statusLabel(trip.status)}
+            </div>
+          </div>
+
+          <div class="detail-box">
+            <div class="detail-label">배차 판단 정보</div>
+            <div class="detail-value">
+              현재 예약 인원: <strong>${trip.currentPassengers || 0}명</strong><br />
+              최소 출발 인원: <strong>${trip.minPassengers}명</strong><br />
+              최대 탑승 가능 인원: <strong>${trip.maxPassengers}명</strong><br />
+              현재 배정 기사: <strong>${trip.driverName || '미배정'}</strong>
+            </div>
+          </div>
+
+          <div>
+            <div class="detail-label" style="margin-bottom:10px;">예약자 목록</div>
+            <div class="detail-stack">${passengerRows}</div>
+          </div>
+
+          <div>
+            <div class="detail-label" style="margin-bottom:10px;">기사 후보</div>
+            <div class="driver-list">${driverRows}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function assignDriver(tripId, driverId) {
+      try {
+        const res = await fetch(`/api/trips/${tripId}/assign-driver`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ driverId }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || '기사 배정 실패');
+        }
+        showToast('기사 배정이 완료되었습니다.');
+        await loadDashboard();
+        state.selectedTripId = tripId;
+        await renderDetailPanel();
+      } catch (error) {
+        showToast(error.message || '기사 배정 중 오류가 발생했습니다.');
+      }
+    }
+
+    async function loadDashboard() {
+      const [tripRes, driverRes] = await Promise.all([
+        fetch('/api/trips'),
+        fetch('/api/trips/drivers/available'),
+      ]);
+
+      const tripJson = await tripRes.json();
+      const driverJson = await driverRes.json();
+
+      state.trips = tripJson.data || [];
+      state.drivers = driverJson.data || [];
+
+      renderStats();
+      renderTripTable();
+    }
+
+    window.selectTrip = async function selectTrip(tripId) {
+      state.selectedTripId = tripId;
+      await renderDetailPanel();
+    };
+
+    window.assignDriver = assignDriver;
+
+    searchInput.addEventListener('input', renderTripTable);
+    statusFilter.addEventListener('change', renderTripTable);
+    refreshButton.addEventListener('click', async () => {
+      await loadDashboard();
+      if (state.selectedTripId) await renderDetailPanel();
+      showToast('대시보드를 새로고침했습니다.');
+    });
+
+    loadDashboard().catch(() => {
+      tripTableBody.innerHTML = '<tr><td colspan="5"><div class="empty">대시보드 데이터를 불러오지 못했습니다.</div></td></tr>';
+    });
+</script>
+</body>
+</html>
